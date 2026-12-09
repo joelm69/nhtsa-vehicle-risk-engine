@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Data: raw lives in GCS (source of truth); scripts recreate local copies
+data/
+
+# Logs and dbt build output
+logs/
+nhtsa_dbt/target/
+nhtsa_dbt/dbt_packages/
+nhtsa_dbt/logs/
+
+# Secrets: never commit (ADC/impersonation means we have no key files, keep it that way)
+.env
+*.pem
+*-key.json
+*credentials*.json
+profiles.yml
+
+# macOS
+.DS_Store

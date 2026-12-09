@@ -1,0 +1,42 @@
+
+# Name your project! Project names should contain only lowercase characters
+# and underscores. A good package name should reflect your organization's
+# name or the intended use of these models
+name: 'nhtsa_dbt'
+version: '1.0.0'
+
+# This setting configures which "profile" dbt uses for this project.
+profile: 'nhtsa_dbt'
+
+# These configurations specify where dbt should look for different types of files.
+# The `model-paths` config, for example, states that models in this project can be
+# found in the "models/" directory. You probably won't need to change these!
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:         # directories to be removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+
+# Configuring models
+# Full documentation: https://docs.getdbt.com/docs/configuring-models
+
+# Rolling window: keep these in sync with LATEST_MODEL_YEAR / WINDOW in extract_complaint_vins.py
+vars:
+  latest_model_year: 2026
+  window_years: 10
+
+# Layers: raw (loaded outside dbt) → staging (views) → gold (tables for Tableau)
+models:
+  nhtsa_dbt:
+    staging:
+      +materialized: view
+      +schema: nhtsa_staging
+    gold:
+      +materialized: table
+      +schema: nhtsa_gold

@@ -1,0 +1,32 @@
+version: 2
+
+sources:
+  - name: nhtsa_raw              # a short name you'll use in SQL
+    database: nhtsa-517016              # blank 1: your GCP project ID
+    schema: nhtsa_raw                  # blank 2: the BigQuery DATASET that holds raw tables
+    tables:
+      - name: raw_vpic_decoded                # blank 3: the raw table you loaded in Step 8
+        description: "vPIC batch decode of partial VINs from complaints, model years 2017–2026, loaded from GCS untouched (all columns STRING)"
+
+models:
+  - name: stg_vpic_vehicles
+    description: "One row per partial VIN (configuration), cleaned from raw vPIC decode"
+    columns:
+      - name: vin
+        tests:
+          - unique         # every VIN appears only once
+          - not_null        # no VIN is missing
+      - name: make
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['HYUNDAI', 'FORD', 'TESLA', 'TOYOTA']
+              config:
+                severity: warn   # staging mirrors raw: flag surprises, don't stop the pipeline
+      - name: body_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Sedan', 'SUV']
+              config:
+                severity: warn   # an 'Other' means vPIC sent a new body class: add a mapping

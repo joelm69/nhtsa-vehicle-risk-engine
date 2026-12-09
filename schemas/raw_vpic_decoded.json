@@ -1,0 +1,772 @@
+[
+  {
+    "name": "ABS",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ActiveSafetySysNote",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AdaptiveCruiseControl",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AdaptiveDrivingBeam",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AdaptiveHeadlights",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AdditionalErrorText",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AirBagLocCurtain",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AirBagLocFront",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AirBagLocKnee",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AirBagLocSeatCushion",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AirBagLocSide",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AutoReverseSystem",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AutomaticPedestrianAlertingSound",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "AxleConfiguration",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Axles",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BasePrice",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryA",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryA_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryCells",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryInfo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryKWh",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryKWh_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryModules",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryPacks",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryV",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BatteryV_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BedLengthIN",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BedType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BlindSpotIntervention",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BlindSpotMon",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BodyCabType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BodyClass",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BrakeSystemDesc",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BrakeSystemType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BusFloorConfigType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BusLength",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "BusType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CAN_AACN",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CIB",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CashForClunkers",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ChargerLevel",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ChargerPowerKW",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CombinedBrakingSystem",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CoolingType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CurbWeightLB",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "CustomMotorcycleType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DaytimeRunningLight",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DestinationMarket",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DisplacementCC",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DisplacementCI",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DisplacementL",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Doors",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DriveType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DriverAssist",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "DynamicBrakeSupport",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EDR",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ESC",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EVDriveUnit",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ElectrificationLevel",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineConfiguration",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineCycles",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineCylinders",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineHP",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineHP_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineKW",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineManufacturer",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EngineModel",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "EntertainmentSystem",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ErrorCode",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ErrorText",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ForwardCollisionWarning",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "FuelInjectionType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "FuelTankMaterial",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "FuelTankType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "FuelTypePrimary",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "FuelTypeSecondary",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "GCWR",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "GCWR_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "GVWR",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "GVWR_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "KeylessIgnition",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "LaneCenteringAssistance",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "LaneDepartureWarning",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "LaneKeepSystem",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "LowerBeamHeadlampLightSource",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Make",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "MakeID",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Manufacturer",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ManufacturerId",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Model",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ModelID",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ModelYear",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "MotorcycleChassisType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "MotorcycleSuspensionType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSABodyType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSAMake",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSAMapExcApprovedBy",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSAMapExcApprovedOn",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSAMappingException",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSAModel",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NCSANote",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "NonLandUse",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Note",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "OtherBusInfo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "OtherEngineInfo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "OtherMotorcycleInfo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "OtherRestraintSystemInfo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "OtherTrailerInfo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ParkAssist",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "PedestrianAutomaticEmergencyBraking",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "PlantCity",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "PlantCompanyName",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "PlantCountry",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "PlantState",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "PossibleValues",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Pretensioner",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "RearAutomaticEmergencyBraking",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "RearCrossTrafficAlert",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "RearVisibilitySystem",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SAEAutomationLevel",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SAEAutomationLevel_to",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SeatBeltsAll",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SeatRows",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Seats",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SemiautomaticHeadlampBeamSwitching",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Series",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Series2",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SteeringLocation",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "SuggestedVIN",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TPMS",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TopSpeedMPH",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TrackWidth",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TractionControl",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TrailerBodyType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TrailerLength",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TrailerType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TransmissionSpeeds",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "TransmissionStyle",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Trim",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Trim2",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Turbo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "VIN",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ValveTrainDesign",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "VehicleDescriptor",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "VehicleType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "WheelBaseLong",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "WheelBaseShort",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "WheelBaseType",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "WheelSizeFront",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "WheelSizeRear",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "WheelieMitigation",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Wheels",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "Windows",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  }
+]

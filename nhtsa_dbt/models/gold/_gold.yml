@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: gold_vehicle_specs
+    description: "One row per VIN configuration in the rolling model-year window. Feeds Tableau."
+    columns:
+      - name: vin
+        tests:
+          - unique          # no duplicate VINs
+          - not_null        # no missing VINs
+      - name: powertrain_group
+        tests:
+          - accepted_values:
+              arguments:                                       # dbt 1.10+ wants test inputs under "arguments"
+                values: ['BEV', 'Hybrid', 'ICE', 'Diesel', 'Unknown']    # the five groups the CASE produces
+      - name: make
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['HYUNDAI', 'FORD', 'TESLA', 'TOYOTA']  # error (default): gold must only hold sampled makes
+      - name: body_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Sedan', 'SUV', 'Other', 'Unknown']
+
+# Unit test: feed fake staging rows into the gold logic and check the output.
+# Proves the CASE works for cases our real sample doesn't have yet (e.g. diesel).
+unit_tests:
+  - name: test_powertrain_group_mapping
+    model: gold_vehicle_specs
+    given:
+      - input: ref('stg_vpic_vehicles')
+        rows:
+          - {vin: 'BEV00000001', make: 'TESLA',   model_year: 2024, electrification_level: 'BEV (Battery Electric Vehicle)',  fuel_type_primary: 'Electric', error_code: '0'}
+          - {vin: 'HEV00000001', make: 'TOYOTA',  model_year: 2024, electrification_level: 'Strong HEV (Hybrid Electric Vehicle)', fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'ICE00000001', make: 'FORD',    model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'DSL00000001', make: 'FORD',    model_year: 2024, electrification_level: null, fuel_type_primary: 'Diesel',   error_code: '0'}
+          - {vin: 'UNK00000001', make: 'HYUNDAI', model_year: 2024, electrification_level: null, fuel_type_primary: null,       error_code: '0'}
+    expect:
+      rows:
+        - {vin: 'BEV00000001', powertrain_group: 'BEV'}
+        - {vin: 'HEV00000001', powertrain_group: 'Hybrid'}
+        - {vin: 'ICE00000001', powertrain_group: 'ICE'}
+        - {vin: 'DSL00000001', powertrain_group: 'Diesel'}
+        - {vin: 'UNK00000001', powertrain_group: 'Unknown'}
