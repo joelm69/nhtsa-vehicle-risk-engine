@@ -21,3 +21,10 @@ profiles.yml
 
 # macOS
 .DS_Store
+
+# Airflow dbt profile has no secrets (ADC + impersonation), so it is safe to commit
+!orchestration/include/dbt/profiles.yml
+
+# dbt anonymous-usage id and Astro lock files
+.user.yml
+*.lock

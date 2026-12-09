@@ -1,0 +1,13 @@
+# dbt connection used INSIDE Airflow. No secrets here: oauth reads the mounted ADC file,
+# then dbt impersonates the least-privilege pipeline robot.
+nhtsa_dbt:
+  target: airflow
+  outputs:
+    airflow:
+      type: bigquery
+      method: oauth
+      project: nhtsa-517016
+      dataset: nhtsa_staging
+      location: us-central1
+      threads: 1
+      impersonate_service_account: nhtsa-pipeline@nhtsa-517016.iam.gserviceaccount.com

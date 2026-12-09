@@ -1,0 +1,21 @@
+# Astro merges this file into its generated docker-compose.
+# Security: we mount ONLY the Application Default Credentials file, read-only.
+# No service-account key exists; tasks use it to *impersonate* the nhtsa-pipeline robot.
+x-nhtsa-mounts: &nhtsa-mounts
+  volumes:
+    - ../nhtsa_dbt:/usr/local/airflow/nhtsa_dbt
+    - ${HOME}/.config/gcloud/application_default_credentials.json:/usr/local/airflow/gcp/adc.json:ro
+  environment:
+    GOOGLE_APPLICATION_CREDENTIALS: /usr/local/airflow/gcp/adc.json
+    GOOGLE_CLOUD_PROJECT: nhtsa-517016
+    DBT_PROFILES_DIR: /usr/local/airflow/include/dbt
+
+services:
+  scheduler:
+    <<: *nhtsa-mounts
+  dag-processor:
+    <<: *nhtsa-mounts
+  triggerer:
+    <<: *nhtsa-mounts
+  api-server:
+    <<: *nhtsa-mounts

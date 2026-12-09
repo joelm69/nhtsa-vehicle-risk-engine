@@ -1,0 +1,5 @@
+# Python packages for the DAG tasks (dbt has its own venv, see Dockerfile)
+requests==2.34.2
+google-cloud-storage==3.18.0
+google-cloud-bigquery==3.47.1
+gspread==6.2.1
