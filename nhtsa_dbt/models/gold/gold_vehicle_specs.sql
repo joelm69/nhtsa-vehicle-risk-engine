@@ -27,3 +27,5 @@ where model_year between {{ var('latest_model_year') }} - {{ var('window_years')
   and vin is not null
   -- keep only the makes we sampled; a mistyped complaint VIN can decode to another maker
   and make in ('HYUNDAI', 'FORD', 'TESLA', 'TOYOTA')
+  -- ...and only the models we sampled: catches right-maker/wrong-model typos (e.g. an F-150 among Escapes)
+  and model in ('Model 3', 'Camry', 'Mustang Mach-E', 'Escape', 'Ioniq 5', 'Tucson')

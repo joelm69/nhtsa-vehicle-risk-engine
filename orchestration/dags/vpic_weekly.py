@@ -28,7 +28,8 @@ DBT = (
     catchup=False,
     max_active_runs=1,
     default_args={"retries": 2, "retry_delay": timedelta(minutes=2)},
-    params={"vins_per_car": Param(8, type="integer", minimum=1, maximum=200)},
+    # 8 = walking-skeleton sample; 1000 = effectively every complaint VIN per car-year
+    params={"vins_per_car": Param(8, type="integer", minimum=1, maximum=1000)},
     tags=["nhtsa", "week1", "vpic"],
 )
 def vpic_weekly():

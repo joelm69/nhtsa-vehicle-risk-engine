@@ -133,9 +133,20 @@ def decode_vins(run_prefix, vin_list_path):
 
     for i in range(0, len(vins), VPIC_BATCH_LIMIT):
         chunk = vins[i : i + VPIC_BATCH_LIMIT]
-        r = requests.post(url, data={"format": "json", "data": ";".join(chunk)}, timeout=120)
-        r.raise_for_status()
-        data = r.json()
+        # vPIC is a free public API: it drops connections if we fire 50+ batches back to back.
+        # Retry just this chunk with growing waits, and pause between chunks to stay polite.
+        for attempt in range(1, 6):
+            try:
+                r = requests.post(url, data={"format": "json", "data": ";".join(chunk)}, timeout=120)
+                r.raise_for_status()
+                data = r.json()
+                break
+            except (requests.RequestException, ValueError) as e:
+                if attempt == 5:
+                    raise
+                print(f"chunk at {i}: attempt {attempt} failed ({type(e).__name__}), retrying")
+                time.sleep(10 * attempt)
+        time.sleep(2)
         if data["Count"] != len(chunk):  # HTTP 200 is not proof of success
             raise ValueError(f"Chunk at {i} decoded {data['Count']}/{len(chunk)}: {data['Message']}")
         rows.extend(data["Results"])

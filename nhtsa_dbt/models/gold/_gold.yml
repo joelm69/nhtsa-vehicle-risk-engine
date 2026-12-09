@@ -18,6 +18,11 @@ models:
           - accepted_values:
               arguments:
                 values: ['HYUNDAI', 'FORD', 'TESLA', 'TOYOTA']  # error (default): gold must only hold sampled makes
+      - name: model
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Model 3', 'Camry', 'Mustang Mach-E', 'Escape', 'Ioniq 5', 'Tucson']
       - name: body_type
         tests:
           - not_null
@@ -33,11 +38,11 @@ unit_tests:
     given:
       - input: ref('stg_vpic_vehicles')
         rows:
-          - {vin: 'BEV00000001', make: 'TESLA',   model_year: 2024, electrification_level: 'BEV (Battery Electric Vehicle)',  fuel_type_primary: 'Electric', error_code: '0'}
-          - {vin: 'HEV00000001', make: 'TOYOTA',  model_year: 2024, electrification_level: 'Strong HEV (Hybrid Electric Vehicle)', fuel_type_primary: 'Gasoline', error_code: '0'}
-          - {vin: 'ICE00000001', make: 'FORD',    model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
-          - {vin: 'DSL00000001', make: 'FORD',    model_year: 2024, electrification_level: null, fuel_type_primary: 'Diesel',   error_code: '0'}
-          - {vin: 'UNK00000001', make: 'HYUNDAI', model_year: 2024, electrification_level: null, fuel_type_primary: null,       error_code: '0'}
+          - {vin: 'BEV00000001', make: 'TESLA',   model: 'Model 3', model_year: 2024, electrification_level: 'BEV (Battery Electric Vehicle)',  fuel_type_primary: 'Electric', error_code: '0'}
+          - {vin: 'HEV00000001', make: 'TOYOTA',  model: 'Camry', model_year: 2024, electrification_level: 'Strong HEV (Hybrid Electric Vehicle)', fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'ICE00000001', make: 'FORD',    model: 'Escape', model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'DSL00000001', make: 'FORD',    model: 'Escape', model_year: 2024, electrification_level: null, fuel_type_primary: 'Diesel',   error_code: '0'}
+          - {vin: 'UNK00000001', make: 'HYUNDAI', model: 'Tucson', model_year: 2024, electrification_level: null, fuel_type_primary: null,       error_code: '0'}
     expect:
       rows:
         - {vin: 'BEV00000001', powertrain_group: 'BEV'}

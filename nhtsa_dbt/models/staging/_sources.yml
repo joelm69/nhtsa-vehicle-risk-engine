@@ -23,6 +23,13 @@ models:
                 values: ['HYUNDAI', 'FORD', 'TESLA', 'TOYOTA']
               config:
                 severity: warn   # staging mirrors raw: flag surprises, don't stop the pipeline
+      - name: model
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Model 3', 'Camry', 'Mustang Mach-E', 'Escape', 'Ioniq 5', 'Tucson']
+              config:
+                severity: warn   # flags mistyped complaint VINs that decode to another model
       - name: body_type
         tests:
           - accepted_values:
