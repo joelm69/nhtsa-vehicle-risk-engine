@@ -43,6 +43,9 @@ unit_tests:
           - {vin: 'ICE00000001', make: 'FORD',    model: 'Escape', model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
           - {vin: 'DSL00000001', make: 'FORD',    model: 'Escape', model_year: 2024, electrification_level: null, fuel_type_primary: 'Diesel',   error_code: '0'}
           - {vin: 'UNK00000001', make: 'HYUNDAI', model: 'Tucson', model_year: 2024, electrification_level: null, fuel_type_primary: null,       error_code: '0'}
+      - input: ref('plant_locations')   # the seed must be mocked too; one dummy plant is enough
+        rows:
+          - {raw_country: 'X', raw_city: 'Y', plant_city: 'Y', plant_state: null, latitude: 0, longitude: 0}
     expect:
       rows:
         - {vin: 'BEV00000001', powertrain_group: 'BEV'}
