@@ -30,6 +30,30 @@ models:
               arguments:
                 values: ['SUV', 'Sedan', 'Pickup', 'Hatchback', 'Van', 'Coupe/Convertible', 'Wagon', 'Motorcycle', 'Other', 'Unknown']
 
+  - name: gold_vehicle_segments
+    description: "BigQuery ML K-Means (K=4, 4 normalised specs) segment per in-scope vehicle, named by average curb weight."
+    columns:
+      - name: vin
+        tests: [unique, not_null]
+      - name: vehicle_segment
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Compact (4-cylinder)', 'V6 & V8', 'Electric', 'Heavy-duty pickups']
+
+  - name: gold_vehicles_tableau
+    description: "Export table for the Week 1 Sheet: gold_vehicle_specs + vehicle_segment (last column)."
+    columns:
+      - name: vin
+        tests: [unique, not_null]
+      - name: vehicle_segment
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Compact (4-cylinder)', 'V6 & V8', 'Electric', 'Heavy-duty pickups', 'Motorcycle (not segmented)', 'Missing specs']
+
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
 unit_tests:

@@ -23,6 +23,12 @@ select
     nullif(ElectrificationLevel, '')              as electrification_level,
     nullif(FuelTypePrimary, '')                   as fuel_type_primary,
     cast(nullif(CurbWeightLB, '') as int64)       as curb_weight_lb,
+    safe_cast(nullif(DisplacementL, '') as float64)   as displacement_l,
+    safe_cast(nullif(EngineCylinders, '') as int64)   as engine_cylinders,
+    safe_cast(nullif(Doors, '') as int64)             as doors,
+    -- GVWR is text like "Class 1C: 4,001 - 5,000 lb (1,814 - 2,268 kg)": keep the upper limit in lb
+    safe_cast(replace(regexp_extract(GVWR, r'([\d,]+) lb(?: or less| and above)? \('), ',', '') as int64)
+                                                  as gvwr_max_lb,
     nullif(PlantCountry, '')                      as plant_country,
     nullif(PlantState, '')                        as plant_state,
     nullif(PlantCity, '')                         as plant_city,

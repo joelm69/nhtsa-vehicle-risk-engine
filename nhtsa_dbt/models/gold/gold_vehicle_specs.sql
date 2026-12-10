@@ -34,7 +34,16 @@ select
     p.latitude                                           as plant_latitude,
     p.longitude                                          as plant_longitude,
     s.complaints                                         as complaint_records,
-    v.error_code
+    v.error_code,
+    -- NEW COLUMNS GO AT THE END: Tableau's Sheet connection breaks if existing columns shift position.
+    -- clustering specs. An electric motor has no displacement or cylinders: for BEVs a blank is a
+    -- structural zero, not missing data. For combustion engines a blank stays blank (truly unknown).
+    case when v.electrification_level like 'BEV%' then coalesce(v.displacement_l, 0) else v.displacement_l end
+                                                         as displacement_l,
+    case when v.electrification_level like 'BEV%' then coalesce(v.engine_cylinders, 0) else v.engine_cylinders end
+                                                         as engine_cylinders,
+    v.doors,
+    v.gvwr_max_lb
 from {{ ref('stg_vin_sample') }} s
 join {{ ref('stg_vpic_vehicles') }} v using (vin)
 left join {{ ref('plant_locations') }} p                 -- seed: plant reference data (hand + geocoded)

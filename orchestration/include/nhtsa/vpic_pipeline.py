@@ -27,7 +27,7 @@ LOCATION = "us-central1"
 RAW_VPIC = f"{PROJECT}.nhtsa_raw.raw_vpic_decoded"
 RAW_COMPLAINTS = f"{PROJECT}.nhtsa_raw.raw_complaints"
 VINS_TO_DECODE = f"{PROJECT}.nhtsa_staging.stg_vins_to_decode"
-GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicle_specs"
+GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicles_tableau"  # specs + BigQuery ML segment
 SHEET_ID = "1Mw_dGuHqZNFEBbauBVPnybDsWBvGBp18llUKrmrktyI"
 SHEET_TAB = "Nhtsa_Gold_Vehicle_Specs_Sheet"
 
