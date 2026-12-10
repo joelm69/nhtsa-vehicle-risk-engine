@@ -1,15 +1,19 @@
-"""Week 1 pipeline steps: complaints VIN sample -> vPIC decode -> GCS -> BigQuery raw -> Google Sheet.
+"""Week 1 pipeline steps (ELT): NHTSA bulk complaints -> GCS -> BigQuery raw -> dbt picks VINs
+-> vPIC decode (only new VINs) -> BigQuery raw -> dbt gold -> Google Sheet.
 
-Production version of the hand-run scripts in the repo root (extract_complaint_vins.py,
-extract_vins.py, to_ndjson.py, make_schema.py). Each function is one Airflow task.
+Python only does what SQL can't: download files and call the vPIC API.
+dbt does all selecting, sampling and cleaning (see nhtsa_dbt/models).
 
 Security: no key files. Every GCP call impersonates the least-privilege robot
 (nhtsa-pipeline), starting from the read-only ADC file mounted into the container.
 """
 
+import gzip
 import json
-import random
+import os
+import tempfile
 import time
+import zipfile
 
 import google.auth
 import requests
@@ -19,24 +23,33 @@ from google.auth import impersonated_credentials
 PROJECT = "nhtsa-517016"
 ROBOT = "nhtsa-pipeline@nhtsa-517016.iam.gserviceaccount.com"
 BUCKET = "nhtsa-517016-raw"
-RAW_TABLE = f"{PROJECT}.nhtsa_raw.raw_vpic_decoded"
-GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicle_specs"
 LOCATION = "us-central1"
+RAW_VPIC = f"{PROJECT}.nhtsa_raw.raw_vpic_decoded"
+RAW_COMPLAINTS = f"{PROJECT}.nhtsa_raw.raw_complaints"
+VINS_TO_DECODE = f"{PROJECT}.nhtsa_staging.stg_vins_to_decode"
+GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicle_specs"
 SHEET_ID = "1Mw_dGuHqZNFEBbauBVPnybDsWBvGBp18llUKrmrktyI"
 SHEET_TAB = "Nhtsa_Gold_Vehicle_Specs_Sheet"
 
-LATEST_MODEL_YEAR = 2026  # keep in step with dbt var latest_model_year
-WINDOW = 10               # keep in step with dbt var window_years
-VPIC_BATCH_LIMIT = 50     # vPIC fails above 50 VINs per call (and still returns HTTP 200)
+VPIC_BATCH_LIMIT = 50  # vPIC fails above 50 VINs per call (and still returns HTTP 200)
 
-# (make, model, every name NHTSA has used for it across years)
-VEHICLES = [
-    ("tesla",   "model 3",        ["model 3", "model 3 (all variants)", "model 3 early release"]),
-    ("toyota",  "camry",          ["camry", "camry hybrid"]),
-    ("ford",    "mustang mach-e", ["mustang mach-e"]),
-    ("ford",    "escape",         ["escape", "escape gas", "escape hev", "escape phev"]),
-    ("hyundai", "ioniq 5",        ["ioniq 5"]),
-    ("hyundai", "tucson",         ["tucson", "tucson hybrid", "tucson plug-in hybrid"]),
+# NHTSA bulk complaint files, split by date received. 2015+ covers model years 2017-2026.
+COMPLAINT_URL = "https://static.nhtsa.gov/odi/ffdd/cmpl/{name}.zip"
+COMPLAINT_FILES = [
+    "COMPLAINTS_RECEIVED_2015-2019",
+    "COMPLAINTS_RECEIVED_2020-2024",
+    "COMPLAINTS_RECEIVED_2025-2026",
+]
+# The 51 tab-separated fields, in order, from NHTSA's CMPL.txt field guide
+CMPL_FIELDS = [
+    "CMPLID", "ODINO", "MFR_NAME", "MAKETXT", "MODELTXT", "YEARTXT", "CRASH", "FAILDATE",
+    "FIRE", "INJURED", "DEATHS", "COMPDESC", "CITY", "STATE", "VIN", "DATEA", "LDATE", "MILES",
+    "OCCURENCES", "CDESCR", "CMPL_TYPE", "POLICE_RPT_YN", "PURCH_DT", "ORIG_OWNER_YN",
+    "ANTI_BRAKES_YN", "CRUISE_CONT_YN", "NUM_CYLS", "DRIVE_TRAIN", "FUEL_SYS", "FUEL_TYPE",
+    "TRANS_TYPE", "VEH_SPEED", "DOT", "TIRE_SIZE", "LOC_OF_TIRE", "TIRE_FAIL_TYPE",
+    "ORIG_EQUIP_YN", "MANUF_DT", "SEAT_TYPE", "RESTRAINT_TYPE", "DEALER_NAME", "DEALER_TEL",
+    "DEALER_CITY", "DEALER_STATE", "DEALER_ZIP", "PROD_TYPE", "REPAIRED_YN", "MEDICAL_ATTN",
+    "VEHICLES_TOWED_YN", "STATE_OF_INCIDENT", "VEHICLE_OPERATOR",
 ]
 
 CLOUD = "https://www.googleapis.com/auth/cloud-platform"
@@ -45,7 +58,12 @@ SHEETS = "https://www.googleapis.com/auth/spreadsheets"
 
 # ---------------------------------------------------------------- helpers
 def robot_credentials(scopes):
-    """Short-lived token for the robot, minted from the mounted ADC (no key file)."""
+    """Credentials that act as the robot (nhtsa-pipeline), never a key file.
+    - Cloud Run (RUN_AS_ROBOT=1): the job already IS the robot, so use its own identity.
+    - Local Airflow: mint a short-lived robot token from the mounted ADC (impersonation)."""
+    if os.environ.get("RUN_AS_ROBOT") == "1":
+        creds, _ = google.auth.default(scopes=scopes)
+        return creds
     source, _ = google.auth.default(scopes=[CLOUD])
     return impersonated_credentials.Credentials(
         source_credentials=source, target_principal=ROBOT, target_scopes=scopes, lifetime=3600
@@ -57,83 +75,129 @@ def _bucket():
     return storage.Client(project=PROJECT, credentials=robot_credentials([CLOUD])).bucket(BUCKET)
 
 
-def _write_once(path, text):
-    """Raw is immutable: the robot can create but not overwrite/delete.
-    On a task retry the object may already exist, so first write wins (idempotent)."""
+def _bq():
+    from google.cloud import bigquery
+    return bigquery.Client(project=PROJECT, credentials=robot_credentials([CLOUD]), location=LOCATION)
+
+
+def _create_once(blob, upload):
+    """Raw is immutable: the robot can create but not overwrite/delete objects.
+    if_generation_match=0 = "create only": a retried upload that already landed gets 412
+    instead of attempting an overwrite (which would need storage.objects.delete)."""
     from google.api_core.exceptions import PreconditionFailed
-
-    blob = _bucket().blob(path)
     try:
-        # if_generation_match=0 = "create only". If the client auto-retries an upload that
-        # actually succeeded, GCS answers 412 instead of attempting an overwrite (which would
-        # need storage.objects.delete, a permission the robot deliberately does not have).
-        blob.upload_from_string(text, content_type="application/json", if_generation_match=0)
+        upload(if_generation_match=0)
     except PreconditionFailed:
-        print(f"exists, keeping original: gs://{BUCKET}/{path}")
+        print(f"exists, keeping original: gs://{BUCKET}/{blob.name}")
 
 
-def _get_json(url, params, tries=3):
+def _write_text_once(path, text):
+    blob = _bucket().blob(path)
+    _create_once(blob, lambda **kw: blob.upload_from_string(text, content_type="application/json", **kw))
+
+
+def _write_file_once(path, local_path, content_type):
+    blob = _bucket().blob(path)
+    # Large files: resumable upload in 8 MB chunks, each with its own timeout. One big request
+    # timed out after 120 s on a home connection; a slow chunk now just gets retried.
+    # The library's default retry gives up after 120 s in total, too short for a flaky home
+    # uplink: allow up to 30 min of chunk retries before failing the task.
+    from google.cloud.storage.retry import DEFAULT_RETRY
+    blob.chunk_size = 8 * 1024 * 1024
+    _create_once(blob, lambda **kw: blob.upload_from_filename(
+        local_path, content_type=content_type, timeout=600,
+        retry=DEFAULT_RETRY.with_timeout(1800), **kw))
+
+
+def _download_zip(url, dest, tries=5):
+    """NHTSA's file server sometimes cuts large downloads short (e.g. at 10 MiB) and does not
+    support resuming. So: download fresh each attempt and only accept a zip that opens cleanly."""
     for attempt in range(1, tries + 1):
-        try:
-            r = requests.get(url, params=params, timeout=60)
-            # The complaints API answers HTTP 400 for a model name that didn't exist that year,
-            # but the body is a normal empty result: {"count":0,"results":[]}. Judge by the body.
-            if r.status_code == 400:
-                body = r.json()
-                if "results" in body:
-                    return body
+        with requests.get(url, stream=True, timeout=300) as r:
             r.raise_for_status()
-            return r.json()
-        except (requests.RequestException, ValueError):
-            if attempt == tries:
-                raise
-            time.sleep(5 * attempt)
+            with open(dest, "wb") as f:
+                for block in r.iter_content(1 << 20):
+                    f.write(block)
+        try:
+            with zipfile.ZipFile(dest) as z:
+                if z.testzip() is None:
+                    return
+        except zipfile.BadZipFile:
+            pass
+        print(f"{url}: attempt {attempt} incomplete ({os.path.getsize(dest)} bytes), retrying fresh")
+        time.sleep(10 * attempt)
+    raise ValueError(f"{url}: no complete download after {tries} attempts")
 
 
 # ---------------------------------------------------------------- tasks
-def sample_complaint_vins(run_prefix, vins_per_car):
-    """Pull complaints per car-year (all name aliases), land each response in GCS,
-    and randomly sample up to `vins_per_car` unique partial VINs. Returns the VIN list path."""
-    random.seed(42)  # reproducible sample
-    years = range(LATEST_MODEL_YEAR - WINDOW + 1, LATEST_MODEL_YEAR + 1)
-    url = "https://api.nhtsa.gov/complaints/complaintsByVehicle"
-    all_vins = []
+def land_complaints(run_prefix):
+    """Extract + Load step 1: land each bulk file in GCS, untouched in content. NHTSA ships zip;
+    BigQuery reads gzip, not zip, so we re-compress the identical text as .txt.gz (lossless,
+    same bytes inside) and store only that: half the upload of keeping both.
+    Returns the .gz URIs and the total line count, used to reconcile the BigQuery load."""
+    uris, lines = [], 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in COMPLAINT_FILES:
+            zip_path = os.path.join(tmp, f"{name}.zip")
+            _download_zip(COMPLAINT_URL.format(name=name), zip_path)
 
-    for year in years:
-        for make, model, variants in VEHICLES:
-            vins = set()
-            for name in variants:
-                data = _get_json(url, {"make": make, "model": name, "modelYear": year})
-                _write_once(
-                    f"complaints/{run_prefix}/{make}_{name.replace(' ', '_')}_{year}.json",
-                    json.dumps(data),
-                )
-                vins |= {r["vin"].strip().upper() for r in data.get("results", []) if r.get("vin")}
-            if not vins:
-                print(f"WARNING {make} {model} {year}: 0 VINs (source gap or unknown name)")
-                continue
-            picked = random.sample(sorted(vins), min(vins_per_car, len(vins)))
-            print(f"{make} {model} {year}: {len(vins)} unique, picked {len(picked)}")
-            all_vins.extend(picked)
-
-    all_vins = sorted(set(all_vins))
-    if not all_vins:
-        raise ValueError("No VINs sampled: the complaints API returned nothing")
-    path = f"vin_lists/{run_prefix}/vin_list.json"
-    _write_once(path, json.dumps(all_vins))
-    print("Total VINs:", len(all_vins))
-    return path
+            gz_path = os.path.join(tmp, f"{name}.txt.gz")
+            n = 0
+            with zipfile.ZipFile(zip_path) as z, z.open(f"{name}.txt") as src, gzip.open(gz_path, "wb") as dst:
+                for line in src:
+                    dst.write(line)
+                    n += 1
+            gz_name = f"complaints_bulk/{run_prefix}/{name}.txt.gz"
+            _write_file_once(gz_name, gz_path, "application/gzip")
+            uris.append(f"gs://{BUCKET}/{gz_name}")
+            lines += n
+            print(f"{name}: {n} complaint rows landed")
+            os.remove(zip_path)
+            os.remove(gz_path)
+    print("Total complaint rows:", lines)
+    return {"uris": uris, "rows": lines}
 
 
-def decode_vins(run_prefix, vin_list_path):
-    """Batch-decode in chunks of 50; fail fast on partial decodes. Writes NDJSON to GCS."""
-    vins = json.loads(_bucket().blob(vin_list_path).download_as_text())
+def load_raw_complaints(landed):
+    """Load every landed file into raw_complaints as all-STRING columns (no type guessing),
+    replacing the previous snapshot. GCS keeps every week's files, so raw history is never lost."""
+    from google.cloud import bigquery
+
+    client = _bq()
+    job = client.load_table_from_uri(
+        landed["uris"],
+        RAW_COMPLAINTS,
+        job_config=bigquery.LoadJobConfig(
+            source_format=bigquery.SourceFormat.CSV,
+            field_delimiter="\t",
+            quote_character="",          # narratives contain quotes: treat them as plain text
+            schema=[bigquery.SchemaField(f, "STRING") for f in CMPL_FIELDS],
+            write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
+            encoding="UTF-8",
+        ),
+    )
+    job.result()
+    loaded = client.get_table(RAW_COMPLAINTS).num_rows
+    if loaded != landed["rows"]:  # reconcile: lines landed = rows loaded
+        raise ValueError(f"raw_complaints has {loaded} rows, files had {landed['rows']}")
+    print("raw_complaints rows:", loaded)
+    return loaded
+
+
+def decode_new_vins(run_prefix):
+    """Decode only the VINs dbt picked that we have never decoded (stg_vins_to_decode).
+    A VIN's specs never change, so each VIN is decoded once: the first run is long,
+    weekly runs only handle new VINs."""
+    vins = [row.vin for row in _bq().query(f"select vin from `{VINS_TO_DECODE}` order by vin").result()]
+    print("VINs to decode:", len(vins))
+    if not vins:
+        return {"path": None, "rows": 0}
+
     url = "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVINValuesBatch/"
     rows = []
-
     for i in range(0, len(vins), VPIC_BATCH_LIMIT):
         chunk = vins[i : i + VPIC_BATCH_LIMIT]
-        # vPIC is a free public API: it drops connections if we fire 50+ batches back to back.
+        # vPIC is a free public API: it drops connections if we fire batches back to back.
         # Retry just this chunk with growing waits, and pause between chunks to stay polite.
         for attempt in range(1, 6):
             try:
@@ -146,58 +210,62 @@ def decode_vins(run_prefix, vin_list_path):
                     raise
                 print(f"chunk at {i}: attempt {attempt} failed ({type(e).__name__}), retrying")
                 time.sleep(10 * attempt)
-        time.sleep(2)
         if data["Count"] != len(chunk):  # HTTP 200 is not proof of success
             raise ValueError(f"Chunk at {i} decoded {data['Count']}/{len(chunk)}: {data['Message']}")
         rows.extend(data["Results"])
-
-    if len(rows) != len(vins):
-        raise ValueError(f"Expected {len(vins)} rows, got {len(rows)}")
+        if (i // VPIC_BATCH_LIMIT) % 20 == 0:
+            print(f"decoded {len(rows)} of {len(vins)}")
+        time.sleep(2)
 
     path = f"vpic/{run_prefix}/vpic_decoded.ndjson"
-    _write_once(path, "\n".join(json.dumps(row) for row in rows))
+    _write_text_once(path, "\n".join(json.dumps(row) for row in rows))
     print("Decoded rows:", len(rows))
     return {"path": path, "rows": len(rows)}
 
 
-def load_raw(decoded):
-    """Load this run's NDJSON into raw with an explicit all-STRING schema
-    (auto-detect once turned ErrorCode "4,6,14" into 4614). GCS keeps every run's file."""
+def load_raw_vpic(decoded):
+    """APPEND this run's decodes to raw (raw accumulates every VIN ever decoded).
+    All-STRING schema, taken from the existing table: auto-detect once turned "4,6,14" into 4614."""
     from google.cloud import bigquery
 
-    first = json.loads(_bucket().blob(decoded["path"]).download_as_text().split("\n", 1)[0])
-    schema = [bigquery.SchemaField(name, "STRING") for name in first]
-
-    client = bigquery.Client(project=PROJECT, credentials=robot_credentials([CLOUD]), location=LOCATION)
+    if not decoded["rows"]:
+        print("Nothing new to load")
+        return 0
+    client = _bq()
+    before = client.get_table(RAW_VPIC).num_rows
     job = client.load_table_from_uri(
         f"gs://{BUCKET}/{decoded['path']}",
-        RAW_TABLE,
+        RAW_VPIC,
         job_config=bigquery.LoadJobConfig(
             source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
-            schema=schema,
-            write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
+            schema=client.get_table(RAW_VPIC).schema,
+            ignore_unknown_values=True,  # if vPIC ever adds a field, don't fail the load
+            write_disposition=bigquery.WriteDisposition.WRITE_APPEND,
         ),
     )
     job.result()
-    loaded = client.get_table(RAW_TABLE).num_rows
-    if loaded != decoded["rows"]:  # reconcile: decoded rows in = raw rows out
-        raise ValueError(f"Raw has {loaded} rows, decode produced {decoded['rows']}")
-    print("Raw rows:", loaded)
-    return loaded
+    added = client.get_table(RAW_VPIC).num_rows - before
+    if added != decoded["rows"]:  # reconcile: decoded rows in = rows appended
+        raise ValueError(f"Appended {added} rows, decode produced {decoded['rows']}")
+    print(f"Raw vPIC rows appended: {added} (table now {before + added})")
+    return added
 
 
 def export_gold_to_sheet():
-    """Overwrite the Sheet tab Tableau Public reads from. Same Sheet + tab = Tableau stays connected."""
+    """Overwrite the Sheet tab Tableau Public reads from. Same Sheet + tab = Tableau stays connected.
+    Written in chunks: one giant request can exceed the Sheets API payload limit."""
     import gspread
-    from google.cloud import bigquery
 
-    client = bigquery.Client(project=PROJECT, credentials=robot_credentials([CLOUD]), location=LOCATION)
-    result = client.query(f"select * from `{GOLD_TABLE}` order by make, model, model_year, vin").result()
+    result = _bq().query(f"select * from `{GOLD_TABLE}` order by make, model, model_year, vin").result()
     header = [f.name for f in result.schema]
     rows = [["" if v is None else v for v in row.values()] for row in result]
 
     tab = gspread.authorize(robot_credentials([SHEETS])).open_by_key(SHEET_ID).worksheet(SHEET_TAB)
     tab.clear()
-    tab.update([header] + rows, value_input_option="RAW")  # RAW: "4,6,14" stays text
+    if tab.row_count < len(rows) + 1:
+        tab.add_rows(len(rows) + 1 - tab.row_count)
+    tab.update([header], "A1", value_input_option="RAW")
+    for start in range(0, len(rows), 5000):
+        tab.update(rows[start : start + 5000], f"A{start + 2}", value_input_option="RAW")  # RAW: "4,6,14" stays text
     print(f"Sheet rows written: {len(rows)} (+1 header)")
     return len(rows)

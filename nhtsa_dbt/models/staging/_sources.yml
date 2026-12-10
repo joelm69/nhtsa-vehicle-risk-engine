@@ -1,39 +1,37 @@
 version: 2
 
 sources:
-  - name: nhtsa_raw              # a short name you'll use in SQL
-    database: nhtsa-517016              # blank 1: your GCP project ID
-    schema: nhtsa_raw                  # blank 2: the BigQuery DATASET that holds raw tables
+  - name: nhtsa_raw
+    database: nhtsa-517016
+    schema: nhtsa_raw
     tables:
-      - name: raw_vpic_decoded                # blank 3: the raw table you loaded in Step 8
-        description: "vPIC batch decode of partial VINs from complaints, model years 2017–2026, loaded from GCS untouched (all columns STRING)"
+      - name: raw_vpic_decoded
+        description: "vPIC batch decodes of sampled complaint VINs. Appended each run (every VIN decoded once). All columns STRING."
+      - name: raw_complaints
+        description: "NHTSA bulk complaint files received 2015–2026, all 51 fields, untouched (all STRING). Replaced each run; GCS keeps every week's files."
 
 models:
-  - name: stg_vpic_vehicles
-    description: "One row per partial VIN (configuration), cleaned from raw vPIC decode"
+  - name: stg_complaints
+    description: "One row per vehicle complaint record. No narratives, complainant location or dealer details."
+    columns:
+      - name: complaint_id
+        tests: [unique, not_null]
+  - name: stg_vin_sample
+    description: "Up to vins_per_model_year partial VINs per make-model-year in the window, stable pseudo-random pick."
     columns:
       - name: vin
-        tests:
-          - unique         # every VIN appears only once
-          - not_null        # no VIN is missing
-      - name: make
-        tests:
-          - accepted_values:
-              arguments:
-                values: ['HYUNDAI', 'FORD', 'TESLA', 'TOYOTA']
-              config:
-                severity: warn   # staging mirrors raw: flag surprises, don't stop the pipeline
-      - name: model
-        tests:
-          - accepted_values:
-              arguments:
-                values: ['Model 3', 'Camry', 'Mustang Mach-E', 'Escape', 'Ioniq 5', 'Tucson']
-              config:
-                severity: warn   # flags mistyped complaint VINs that decode to another model
+        tests: [unique, not_null]
+  - name: stg_vins_to_decode
+    description: "Sampled VINs not yet in raw_vpic_decoded: the only VINs sent to vPIC."
+  - name: stg_vpic_vehicles
+    description: "One row per decoded partial VIN (configuration), cleaned."
+    columns:
+      - name: vin
+        tests: [unique, not_null]
       - name: body_type
         tests:
           - accepted_values:
               arguments:
-                values: ['Sedan', 'SUV']
+                values: ['SUV', 'Sedan', 'Pickup', 'Hatchback', 'Van', 'Coupe/Convertible', 'Wagon', 'Motorcycle']
               config:
-                severity: warn   # an 'Other' means vPIC sent a new body class: add a mapping
+                severity: warn   # 'Other' = a body class with no short label yet: add a mapping

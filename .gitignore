@@ -28,3 +28,4 @@ profiles.yml
 # dbt anonymous-usage id and Astro lock files
 .user.yml
 *.lock
+!cloudrun/profiles.yml

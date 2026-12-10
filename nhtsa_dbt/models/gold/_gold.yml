@@ -2,54 +2,68 @@ version: 2
 
 models:
   - name: gold_vehicle_specs
-    description: "One row per VIN configuration in the rolling model-year window. Feeds Tableau."
+    description: "One row per sampled VIN configuration (all makes/models) in the rolling model-year window. Feeds Tableau."
     columns:
       - name: vin
         tests:
-          - unique          # no duplicate VINs
-          - not_null        # no missing VINs
+          - unique
+          - not_null
+          - relationships:              # every gold VIN must come from the sample
+              arguments:
+                to: ref('stg_vin_sample')
+                field: vin
       - name: powertrain_group
         tests:
           - accepted_values:
-              arguments:                                       # dbt 1.10+ wants test inputs under "arguments"
-                values: ['BEV', 'Hybrid', 'ICE', 'Diesel', 'Unknown']    # the five groups the CASE produces
-      - name: make
+              arguments:
+                values: ['BEV', 'Hybrid', 'ICE', 'Diesel', 'Unknown']
+      - name: vehicle_type
         tests:
+          - not_null
           - accepted_values:
               arguments:
-                values: ['HYUNDAI', 'FORD', 'TESLA', 'TOYOTA']  # error (default): gold must only hold sampled makes
-      - name: model
-        tests:
-          - accepted_values:
-              arguments:
-                values: ['Model 3', 'Camry', 'Mustang Mach-E', 'Escape', 'Ioniq 5', 'Tucson']
+                values: ['Passenger car', 'MPV', 'Truck', 'Motorcycle']
       - name: body_type
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['Sedan', 'SUV', 'Other', 'Unknown']
+                values: ['SUV', 'Sedan', 'Pickup', 'Hatchback', 'Van', 'Coupe/Convertible', 'Wagon', 'Motorcycle', 'Other', 'Unknown']
 
-# Unit test: feed fake staging rows into the gold logic and check the output.
-# Proves the CASE works for cases our real sample doesn't have yet (e.g. diesel).
+# Unit test: feed fake rows into the gold logic and check the output.
+# Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
 unit_tests:
   - name: test_powertrain_group_mapping
     model: gold_vehicle_specs
     given:
+      - input: ref('stg_vin_sample')
+        rows:
+          - {vin: 'BEV00000001', complaint_make: 'TESLA',         complaints: 1}
+          - {vin: 'HEV00000001', complaint_make: 'TOYOTA',        complaints: 1}
+          - {vin: 'ICE00000001', complaint_make: 'FORD',          complaints: 1}
+          - {vin: 'DSL00000001', complaint_make: 'RAM',           complaints: 1}
+          - {vin: 'UNK00000001', complaint_make: 'MERCEDES BENZ', complaints: 1}
+          - {vin: 'BAD00000001', complaint_make: 'FORD',          complaints: 1}
+          - {vin: 'IND00000001', complaint_make: 'INDIAN',        complaints: 1}
+          - {vin: 'TRL00000001', complaint_make: 'JAYCO',         complaints: 1}
       - input: ref('stg_vpic_vehicles')
         rows:
-          - {vin: 'BEV00000001', make: 'TESLA',   model: 'Model 3', model_year: 2024, electrification_level: 'BEV (Battery Electric Vehicle)',  fuel_type_primary: 'Electric', error_code: '0'}
-          - {vin: 'HEV00000001', make: 'TOYOTA',  model: 'Camry', model_year: 2024, electrification_level: 'Strong HEV (Hybrid Electric Vehicle)', fuel_type_primary: 'Gasoline', error_code: '0'}
-          - {vin: 'ICE00000001', make: 'FORD',    model: 'Escape', model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
-          - {vin: 'DSL00000001', make: 'FORD',    model: 'Escape', model_year: 2024, electrification_level: null, fuel_type_primary: 'Diesel',   error_code: '0'}
-          - {vin: 'UNK00000001', make: 'HYUNDAI', model: 'Tucson', model_year: 2024, electrification_level: null, fuel_type_primary: null,       error_code: '0'}
+          - {vin: 'BEV00000001', make: 'TESLA',         vehicle_type: 'PASSENGER CAR', model_year: 2024, electrification_level: 'BEV (Battery Electric Vehicle)',       fuel_type_primary: 'Electric', error_code: '0'}
+          - {vin: 'HEV00000001', make: 'TOYOTA',        vehicle_type: 'PASSENGER CAR', model_year: 2024, electrification_level: 'Strong HEV (Hybrid Electric Vehicle)', fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'ICE00000001', make: 'FORD',          vehicle_type: 'MULTIPURPOSE PASSENGER VEHICLE (MPV)', model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'DSL00000001', make: 'RAM',           vehicle_type: 'TRUCK', model_year: 2024, electrification_level: null, fuel_type_primary: 'Diesel',   error_code: '0'}
+          - {vin: 'UNK00000001', make: 'MERCEDES-BENZ', vehicle_type: 'PASSENGER CAR', model_year: 2024, electrification_level: null, fuel_type_primary: null,       error_code: '0'}
+          - {vin: 'BAD00000001', make: 'THE SCOTTY COMPANY', vehicle_type: 'PASSENGER CAR', model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'IND00000001', make: 'INDIAN MOTORCYCLE', vehicle_type: 'MOTORCYCLE', model_year: 2024, electrification_level: null, fuel_type_primary: 'Gasoline', error_code: '0'}
+          - {vin: 'TRL00000001', make: 'JAYCO',         vehicle_type: 'TRAILER', model_year: 2024, electrification_level: null, fuel_type_primary: null, error_code: '0'}
       - input: ref('plant_locations')   # the seed must be mocked too; one dummy plant is enough
         rows:
           - {raw_country: 'X', raw_city: 'Y', plant_city: 'Y', plant_state: null, latitude: 0, longitude: 0}
     expect:
-      rows:
+      rows:   # BAD (wrong maker) and TRL (a trailer) are missing on purpose; IND matches by prefix
         - {vin: 'BEV00000001', powertrain_group: 'BEV'}
         - {vin: 'HEV00000001', powertrain_group: 'Hybrid'}
         - {vin: 'ICE00000001', powertrain_group: 'ICE'}
         - {vin: 'DSL00000001', powertrain_group: 'Diesel'}
         - {vin: 'UNK00000001', powertrain_group: 'Unknown'}
+        - {vin: 'IND00000001', powertrain_group: 'ICE'}

@@ -30,6 +30,7 @@ clean-targets:         # directories to be removed by `dbt clean`
 vars:
   latest_model_year: 2026
   window_years: 10
+  vins_per_model_year: 5   # sample size per make-model-year (user decision 2026-12-09)
 
 # Layers: raw (loaded outside dbt) → staging (views) → gold (tables for Tableau)
 models:

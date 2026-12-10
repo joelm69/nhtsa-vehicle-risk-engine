@@ -1,0 +1,12 @@
+# dbt connection used INSIDE the Cloud Run Job. The job runs as nhtsa-pipeline,
+# so oauth uses that identity directly: no key, no ADC file, no impersonation.
+nhtsa_dbt:
+  target: cloudrun
+  outputs:
+    cloudrun:
+      type: bigquery
+      method: oauth
+      project: nhtsa-517016
+      dataset: nhtsa_staging
+      location: us-central1
+      threads: 2

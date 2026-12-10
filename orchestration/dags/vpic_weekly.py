@@ -1,9 +1,11 @@
-"""Week 1 DAG: vPIC vehicle specs, end to end, once a week.
+"""Week 1 DAG (ELT), weekly: every make and model, from NHTSA's bulk complaint files.
 
-complaints VIN sample -> vPIC batch decode -> GCS (immutable) -> BigQuery raw
--> dbt build (staging + gold + tests) -> Google Sheet -> Tableau Public (daily sync)
+land_complaints -> load_raw_complaints -> dbt_sample -> decode_new_vins -> load_raw_vpic
+-> dbt_build -> export_sheet -> (Tableau Public syncs the Sheet daily)
 
-Scale up by triggering with config {"vins_per_car": 30} instead of the default 8.
+Python only downloads files and calls vPIC. dbt does the selecting: it samples
+`vins_per_model_year` VINs per make-model-year and lists the ones never decoded before,
+so the first run is long (~1 h) and weekly runs only decode new VINs.
 """
 
 from datetime import timedelta
@@ -15,9 +17,10 @@ from airflow.sdk import Param, dag, task
 from include.nhtsa import vpic_pipeline as p
 
 DBT = (
-    "/usr/local/airflow/dbt_venv/bin/dbt build "
+    "/usr/local/airflow/dbt_venv/bin/dbt {cmd} "
     "--project-dir /usr/local/airflow/nhtsa_dbt "
-    "--target-path /tmp/dbt_target --log-path /tmp/dbt_logs"  # keep build output out of the repo
+    "--target-path /tmp/dbt_target --log-path /tmp/dbt_logs "  # keep build output out of the repo
+    "--vars '{{\"vins_per_model_year\": {{{{ params.vins_per_model_year }}}}}}'"
 )
 
 
@@ -28,9 +31,8 @@ DBT = (
     catchup=False,
     max_active_runs=1,
     default_args={"retries": 2, "retry_delay": timedelta(minutes=2)},
-    # 8 = walking-skeleton sample; 1000 = effectively every complaint VIN per car-year
-    params={"vins_per_car": Param(8, type="integer", minimum=1, maximum=1000)},
-    tags=["nhtsa", "week1", "vpic"],
+    params={"vins_per_model_year": Param(5, type="integer", minimum=1, maximum=100)},
+    tags=["nhtsa", "week1", "vpic", "complaints"],
 )
 def vpic_weekly():
     @task
@@ -39,27 +41,42 @@ def vpic_weekly():
         t = context["dag_run"].run_after
         return f"ingest_date={t:%Y-%m-%d}/run={t:%H%M%S}"
 
-    @task
-    def sample_vins(prefix, params=None):
-        return p.sample_complaint_vins(prefix, params["vins_per_car"])
+    @task(execution_timeout=timedelta(minutes=45))
+    def land_complaints(prefix):
+        return p.land_complaints(prefix)
 
     @task
-    def decode(prefix, vin_list_path):
-        return p.decode_vins(prefix, vin_list_path)
+    def load_raw_complaints(landed):
+        return p.load_raw_complaints(landed)
+
+    # dbt picks the VINs: complaints -> sample -> "never decoded" list (plus their tests)
+    dbt_sample = BashOperator(
+        task_id="dbt_sample",
+        bash_command=DBT.format(
+            # cautious: skip tests that also depend on gold (gold is rebuilt later in dbt_build)
+            cmd="build --select stg_complaints stg_vin_sample stg_vins_to_decode --indirect-selection cautious"
+        ),
+    )
+
+    @task(execution_timeout=timedelta(hours=3))
+    def decode_new_vins(prefix):
+        return p.decode_new_vins(prefix)
 
     @task
-    def load_raw(decoded):
-        return p.load_raw(decoded)
+    def load_raw_vpic(decoded):
+        return p.load_raw_vpic(decoded)
 
-    dbt_build = BashOperator(task_id="dbt_build", bash_command=DBT)
+    dbt_build = BashOperator(task_id="dbt_build", bash_command=DBT.format(cmd="build"))
 
     @task
     def export_sheet():
         return p.export_gold_to_sheet()
 
     prefix = run_prefix()
-    decoded = decode(prefix, sample_vins(prefix))
-    load_raw(decoded) >> dbt_build >> export_sheet()
+    loaded = load_raw_complaints(land_complaints(prefix))
+    decoded = decode_new_vins(prefix)
+    loaded >> dbt_sample >> decoded
+    load_raw_vpic(decoded) >> dbt_build >> export_sheet()
 
 
 vpic_weekly()

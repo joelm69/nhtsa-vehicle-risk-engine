@@ -1,0 +1,18 @@
+# Cloud Build recipe: build the Cloud Run image on Google's x86 machines (no ARM emulation,
+# no big push from a home connection) and store it in Artifact Registry.
+# Run from the repo root:  gcloud builds submit --region us-central1 --config cloudrun/cloudbuild.yaml .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - cloudrun/Dockerfile
+      - -t
+      - us-central1-docker.pkg.dev/nhtsa-517016/nhtsa/vpic-job:${_TAG}
+      - .
+images:
+  - us-central1-docker.pkg.dev/nhtsa-517016/nhtsa/vpic-job:${_TAG}
+substitutions:
+  _TAG: v1
+options:
+  logging: CLOUD_LOGGING_ONLY

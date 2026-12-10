@@ -1,0 +1,15 @@
+# Only send what the Cloud Run image needs (the venv alone is 818 MB)
+.venv
+data
+logs
+.git
+**/__pycache__
+nhtsa_dbt/target
+nhtsa_dbt/logs
+nhtsa_dbt/.user.yml
+orchestration/.astro
+orchestration/.env
+orchestration/dags
+orchestration/tests
+orchestration/plugins
+*.md
