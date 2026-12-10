@@ -11,15 +11,49 @@
 {#- not this.schema: at parse time it still points at the default (staging) dataset #}
 {%- set model_name = target.project ~ ".nhtsa_gold.vehicle_segment_kmeans" %}
 
-{#- the ref() in the hook stays as text here so dbt renders it at RUN time; rendered at parse
+{#- Deterministic training: kmeans++ picks random starting centres, so border vehicles switched
+    clusters between retrains (Compact moved by ~440). CUSTOM init starts from 4 fixed seed
+    vehicles, one per expected profile, each the same VIN every week (lowest farm_fingerprint).
+    The seeds only set the STARTING point: K-Means still moves the centres to fit the data. #}
+{%- set training_sql %}
+    with base as (
+        select vin, {{ features }}
+        from __SPECS__
+        where {{ in_scope }}
+    ),
+    seeds as (
+        -- (no QUALIFY here: BigQuery ML's CREATE MODEL doesn't support it)
+        select vin
+        from (
+            select vin, profile,
+                row_number() over (partition by profile order by farm_fingerprint(vin)) as pick
+            from (
+            select vin,
+                case
+                    when engine_cylinders = 0                              then 'electric'
+                    when gvwr_max_lb >= 10000                              then 'heavy_duty'
+                    when engine_cylinders = 4 and gvwr_max_lb <= 7000      then 'compact'
+                    when engine_cylinders in (6, 8) and gvwr_max_lb <= 8000 then 'v6_v8'
+                end as profile
+            from base
+            )
+            where profile is not null
+        )
+        where pick = 1
+    )
+    select {{ features }}, vin in (select vin from seeds) as is_seed
+    from base
+{%- endset %}
+
+{#- the ref() inside the hook stays as text so dbt renders it at RUN time; rendered at parse
     time inside config() it points at this model's own (wrong) relation #}
 {{ config(
     materialized='table',
     pre_hook="
       create or replace model `" ~ model_name ~ "`
       options (model_type = 'kmeans', num_clusters = 4, standardize_features = true,
-               kmeans_init_method = 'kmeans++', max_iterations = 50) as
-      select " ~ features ~ " from {{ ref('gold_vehicle_specs') }} where " ~ in_scope
+               kmeans_init_method = 'custom', kmeans_init_col = 'is_seed', max_iterations = 50) as
+      " ~ training_sql | replace('__SPECS__', "{{ ref('gold_vehicle_specs') }}")
 ) }}
 
 with predicted as (
