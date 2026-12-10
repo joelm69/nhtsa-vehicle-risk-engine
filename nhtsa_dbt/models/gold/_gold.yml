@@ -58,7 +58,7 @@ unit_tests:
           - {vin: 'TRL00000001', make: 'JAYCO',         vehicle_type: 'TRAILER', model_year: 2024, electrification_level: null, fuel_type_primary: null, error_code: '0'}
       - input: ref('plant_locations')   # the seed must be mocked too; one dummy plant is enough
         rows:
-          - {raw_country: 'X', raw_city: 'Y', plant_city: 'Y', plant_state: null, latitude: 0, longitude: 0}
+          - {raw_country: 'X', raw_state: '', raw_city: 'Y', plant_city: 'Y', plant_state: null, latitude: 0, longitude: 0, source: 'hand'}
     expect:
       rows:   # BAD (wrong maker) and TRL (a trailer) are missing on purpose; IND matches by prefix
         - {vin: 'BEV00000001', powertrain_group: 'BEV'}

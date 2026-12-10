@@ -251,16 +251,37 @@ def load_raw_vpic(decoded):
     return added
 
 
-def export_gold_to_sheet():
-    """Overwrite the Sheet tab Tableau Public reads from. Same Sheet + tab = Tableau stays connected.
-    Written in chunks: one giant request can exceed the Sheets API payload limit."""
+SHEET_BUDGET_MB = 9  # Tableau Public can't use a Google Sheet over ~10 MB: keep 1 MB of headroom
+
+
+def export_table_to_sheet(table, sheet_id, tab_name, order_by, budget_mb=SHEET_BUDGET_MB):
+    """Overwrite one Sheet tab with a BigQuery table. Use this for EVERY Sheet in the project.
+
+    Size guard: measures the data as CSV text and refuses to write if it exceeds the budget,
+    BEFORE clearing the tab, so the dashboard keeps last week's good data instead of breaking.
+    Fix an over-budget table upstream: aggregate in gold, drop wide columns, or split it
+    across workbooks/Sheets. Never raise the budget to make the error go away.
+    Writes in chunks: one giant request can exceed the Sheets API payload limit."""
+    import csv
+    import io
+
     import gspread
 
-    result = _bq().query(f"select * from `{GOLD_TABLE}` order by make, model, model_year, vin").result()
+    result = _bq().query(f"select * from `{table}` order by {order_by}").result()
     header = [f.name for f in result.schema]
     rows = [["" if v is None else v for v in row.values()] for row in result]
 
-    tab = gspread.authorize(robot_credentials([SHEETS])).open_by_key(SHEET_ID).worksheet(SHEET_TAB)
+    buf = io.StringIO()
+    csv.writer(buf).writerows([header] + rows)
+    size_mb = len(buf.getvalue().encode("utf-8")) / (1024 * 1024)
+    print(f"{table}: {len(rows)} rows, {size_mb:.2f} MB as CSV (budget {budget_mb} MB)")
+    if size_mb > budget_mb:
+        raise ValueError(
+            f"{table} is {size_mb:.2f} MB, over the {budget_mb} MB Tableau Public budget. "
+            "Sheet left untouched. Aggregate or split it in dbt before exporting."
+        )
+
+    tab = gspread.authorize(robot_credentials([SHEETS])).open_by_key(sheet_id).worksheet(tab_name)
     tab.clear()
     if tab.row_count < len(rows) + 1:
         tab.add_rows(len(rows) + 1 - tab.row_count)
@@ -268,4 +289,9 @@ def export_gold_to_sheet():
     for start in range(0, len(rows), 5000):
         tab.update(rows[start : start + 5000], f"A{start + 2}", value_input_option="RAW")  # RAW: "4,6,14" stays text
     print(f"Sheet rows written: {len(rows)} (+1 header)")
-    return len(rows)
+    return {"rows": len(rows), "mb": round(size_mb, 2)}
+
+
+def export_gold_to_sheet():
+    """Week 1 export: gold vehicle specs to the Sheet Tableau Public reads from."""
+    return export_table_to_sheet(GOLD_TABLE, SHEET_ID, SHEET_TAB, "make, model, model_year, vin")

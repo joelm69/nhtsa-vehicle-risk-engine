@@ -41,3 +41,11 @@ models:
     gold:
       +materialized: table
       +schema: nhtsa_gold
+
+# Seed column types: raw_state is often empty, so force text (dbt would otherwise guess)
+seeds:
+  nhtsa_dbt:
+    plant_locations:
+      +column_types:
+        raw_state: string
+        plant_state: string

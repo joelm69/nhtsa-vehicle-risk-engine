@@ -23,10 +23,11 @@ select
         else 'Unknown'
     end                                                  as powertrain_group,
     v.curb_weight_lb,
-    -- vPIC writes "UNITED STATES (USA)", which Tableau can't place; others just need title case
+    -- vPIC writes "UNITED STATES (USA)", "UNITED KINGDOM (UK)"...: Tableau and geocoders can't place
+    -- those, so drop any "(...)" suffix, then title case. USA keeps its short familiar name.
     case v.plant_country
         when 'UNITED STATES (USA)' then 'United States'
-        else initcap(v.plant_country)
+        else initcap(regexp_replace(v.plant_country, r'\s*\(.*\)$', ''))
     end                                                  as plant_country,
     coalesce(p.plant_city, initcap(v.plant_city))        as plant_city,   -- seed fixes known spellings
     coalesce(p.plant_state, initcap(v.plant_state))      as plant_state,
@@ -36,8 +37,10 @@ select
     v.error_code
 from {{ ref('stg_vin_sample') }} s
 join {{ ref('stg_vpic_vehicles') }} v using (vin)
-left join {{ ref('plant_locations') }} p                 -- seed: hand-curated plant reference data
-    on v.plant_country = p.raw_country and v.plant_city = p.raw_city
+left join {{ ref('plant_locations') }} p                 -- seed: plant reference data (hand + geocoded)
+    on  v.plant_country = p.raw_country
+    and v.plant_city = p.raw_city
+    and coalesce(v.plant_state, '') = coalesce(p.raw_state, '')   -- state too: many plants share a city name
 where v.model_year between {{ var('latest_model_year') }} - {{ var('window_years') }} + 1
                        and {{ var('latest_model_year') }}
   -- drop VINs with error code 1 (bad check digit); match "1" as a whole code, not "11" or "14"
