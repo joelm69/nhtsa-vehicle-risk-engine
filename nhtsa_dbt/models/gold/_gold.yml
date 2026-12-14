@@ -64,6 +64,14 @@ models:
       - name: received_month
         tests: [not_null]
 
+  - name: gold_complaints_alerts
+    description: "Early warning: each vehicle's monthly complaints compared with the median of its previous 12 months."
+    columns:
+      - name: z_score
+        tests: [not_null]
+      - name: is_alert
+        tests: [not_null]
+
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
 unit_tests:
@@ -114,3 +122,18 @@ unit_tests:
     expect:
       rows:   # complaint 102 is missing on purpose: its model year is outside the window
         - {make: 'FORD', model: 'ESCAPE', model_year: 2020, received_month: '2024-03-01', complaints: 2, crashes: 1, fires: 1, injured: 2, deaths: 0}
+
+  - name: test_alert_needs_spike_and_minimum
+    model: gold_complaints_alerts
+    given:
+      - input: ref('gold_complaints_monthly')
+        rows:   # 11 months without complaints sit between the two rows of each vehicle
+          - {make: 'FORD',  model: 'ESCAPE', model_year: 2020, received_month: '2024-01-01', complaints: 1}
+          - {make: 'FORD',  model: 'ESCAPE', model_year: 2020, received_month: '2025-01-01', complaints: 15}
+          - {make: 'FORD',  model: 'ESCAPE', model_year: 2021, received_month: '2025-01-01', complaints: 10}
+          - {make: 'HONDA', model: 'PILOT',  model_year: 2020, received_month: '2024-01-01', complaints: 1}
+          - {make: 'HONDA', model: 'PILOT',  model_year: 2020, received_month: '2025-01-01', complaints: 19}
+    expect:
+      rows:   # both jumped, but the Pilot is below the minimum of 20
+        - {make: 'FORD',  model: 'ESCAPE', received_month: '2025-01-01', complaints: 25, normal_complaints: 0, mad: 0, z_score: 16.9, is_alert: true}
+        - {make: 'HONDA', model: 'PILOT',  received_month: '2025-01-01', complaints: 19, normal_complaints: 0, mad: 0, z_score: 12.8, is_alert: false}

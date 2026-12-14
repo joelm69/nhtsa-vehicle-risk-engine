@@ -1,4 +1,4 @@
-"""Complaints DAG: rebuild and test the gold complaints table from raw_complaints.
+"""Complaints DAG: rebuild and test the gold complaints tables from raw_complaints.
 
 It does not download anything. The Sunday 03:00 Cloud Run job already lands the bulk files, and
 every landing adds another full copy to the bucket (5 GB free tier).
@@ -23,7 +23,7 @@ def complaints_weekly():
         task_id="dbt_build_complaints",
         bash_command=(
             "/usr/local/airflow/dbt_venv/bin/dbt build "
-            "--select stg_complaints gold_complaints_monthly "
+            "--select stg_complaints gold_complaints_monthly+ "
             "--project-dir /usr/local/airflow/nhtsa_dbt "
             "--target-path /tmp/dbt_target_complaints --log-path /tmp/dbt_logs_complaints"
         ),
