@@ -19,3 +19,27 @@ services:
     <<: *nhtsa-mounts
   api-server:
     <<: *nhtsa-mounts
+
+  # One Kafka broker (KRaft, no ZooKeeper). No published ports: only containers on this
+  # Docker network can reach it, at kafka:9092.
+  kafka:
+    image: apache/kafka:4.3.1
+    networks: [airflow]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1          # one broker, so one copy of everything
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m                 # Docker has 4 GB in total
+    volumes:
+      - kafka_data:/var/lib/kafka/data                   # messages survive a restart
+
+volumes:
+  kafka_data:

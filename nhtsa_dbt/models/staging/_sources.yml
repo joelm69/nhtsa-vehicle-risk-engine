@@ -9,10 +9,17 @@ sources:
         description: "vPIC batch decodes of sampled complaint VINs. Appended each run (every VIN decoded once). All columns STRING."
       - name: raw_complaints
         description: "NHTSA bulk complaint files received 2015–2026, all 51 fields, untouched (all STRING). Replaced each run; GCS keeps every week's files."
+      - name: raw_complaints_stream
+        description: "Complaint messages consumed from Kafka. Appended, so replays and retries can leave duplicates."
 
 models:
   - name: stg_complaints
     description: "One row per vehicle complaint record. No narratives, complainant location or dealer details."
+    columns:
+      - name: complaint_id
+        tests: [unique, not_null]
+  - name: stg_complaints_stream
+    description: "One row per complaint record that arrived through Kafka, duplicates removed."
     columns:
       - name: complaint_id
         tests: [unique, not_null]

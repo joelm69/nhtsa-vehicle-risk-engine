@@ -54,6 +54,16 @@ models:
               arguments:
                 values: ['Compact (4-cylinder)', 'V6 & V8', 'Electric', 'Heavy-duty pickups', 'Motorcycle (not segmented)', 'Missing specs']
 
+  - name: gold_complaints_monthly
+    description: "Complaints per make, model, model year and month received. One complaint counts once, however many parts it names."
+    columns:
+      - name: make
+        tests: [not_null]
+      - name: model
+        tests: [not_null]
+      - name: received_month
+        tests: [not_null]
+
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
 unit_tests:
@@ -91,3 +101,16 @@ unit_tests:
         - {vin: 'DSL00000001', powertrain_group: 'Diesel'}
         - {vin: 'UNK00000001', powertrain_group: 'Unknown'}
         - {vin: 'IND00000001', powertrain_group: 'ICE'}
+
+  - name: test_multi_part_complaint_counts_once
+    model: gold_complaints_monthly
+    given:
+      - input: ref('stg_complaints')
+        rows:   # complaint 100 names two parts; only its second row is marked as a fire
+          - {odi_number: '100', complaint_make: 'FORD', complaint_model: 'ESCAPE', model_year: 2020, date_received: '2024-03-05', crash: false, fire: false, injured: 2, deaths: 0}
+          - {odi_number: '100', complaint_make: 'FORD', complaint_model: 'ESCAPE', model_year: 2020, date_received: '2024-03-05', crash: false, fire: true,  injured: 2, deaths: 0}
+          - {odi_number: '101', complaint_make: 'FORD', complaint_model: 'ESCAPE', model_year: 2020, date_received: '2024-03-20', crash: true,  fire: false, injured: 0, deaths: 0}
+          - {odi_number: '102', complaint_make: 'FORD', complaint_model: 'ESCAPE', model_year: 1999, date_received: '2024-03-20', crash: false, fire: false, injured: 0, deaths: 0}
+    expect:
+      rows:   # complaint 102 is missing on purpose: its model year is outside the window
+        - {make: 'FORD', model: 'ESCAPE', model_year: 2020, received_month: '2024-03-01', complaints: 2, crashes: 1, fires: 1, injured: 2, deaths: 0}
