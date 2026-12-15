@@ -11,7 +11,8 @@ with complaints as (
         logical_or(crash)   as crash,
         logical_or(fire)    as fire,
         max(injured)        as injured,   -- max, not sum: the same people repeat on every part row
-        max(deaths)         as deaths
+        max(deaths)         as deaths,
+        logical_or(mentions_recall) as mentions_recall
     from {{ ref('stg_complaints') }}
     where model_year between {{ var('latest_model_year') }} - {{ var('window_years') }} + 1
                          and {{ var('latest_model_year') }}
@@ -26,6 +27,7 @@ select
     countif(crash)                    as crashes,
     countif(fire)                     as fires,
     coalesce(sum(injured), 0)         as injured,
-    coalesce(sum(deaths), 0)          as deaths
+    coalesce(sum(deaths), 0)          as deaths,
+    countif(not mentions_recall)      as complaints_without_recall_mention
 from complaints
 group by 1, 2, 3, 4

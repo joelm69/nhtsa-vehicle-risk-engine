@@ -1,8 +1,13 @@
 -- One row = one make, model and month received, from the vehicle's 13th month onwards.
 -- Compares each month with the vehicle's previous 12 months. An alert means "look into this",
--- not "this is a defect": news coverage or a recall notice can also raise complaints.
+-- not "this is a defect": news coverage can also raise complaints.
+-- Counts only complaints that don't mention a recall: owners reacting to a recall that already
+-- exists made most alerts follow the recall instead of warning before it.
 with monthly as (
-    select make, model, received_month, sum(complaints) as complaints
+    select
+        make, model, received_month,
+        sum(complaints_without_recall_mention) as complaints,
+        sum(complaints)                        as all_complaints
     from {{ ref('gold_complaints_monthly') }}
     group by 1, 2, 3
 ),
@@ -25,6 +30,7 @@ history as (
         model,
         received_month,
         coalesce(monthly.complaints, 0) as complaints,
+        coalesce(monthly.all_complaints, 0) as all_complaints,
         -- Stops at the month before: a spike must not be part of its own "normal"
         array_agg(coalesce(monthly.complaints, 0)) over (
             partition by make, model order by received_month
@@ -63,5 +69,6 @@ select
     normal_complaints,
     mad,
     round(z_score, 1)                    as z_score,
-    z_score > 3 and complaints >= 20     as is_alert   -- minimum of 20 (user decision 2026-12-14)
+    z_score > 3 and complaints >= 20     as is_alert,  -- minimum of 20 (user decision 2026-12-14)
+    all_complaints                                     -- including those that mention a recall
 from scored

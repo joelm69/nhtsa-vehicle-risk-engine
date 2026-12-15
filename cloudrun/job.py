@@ -1,6 +1,6 @@
 """Cloud Run Job entrypoint: the same steps, in the same order, as the vpic_weekly Airflow DAG.
 
-land_complaints -> load_raw_complaints -> dbt (sample) -> decode_new_vins -> load_raw_vpic
+land_complaints -> load_raw_complaints -> land/load recalls -> dbt (sample) -> decode_new_vins -> load_raw_vpic
 -> dbt build -> export_sheet
 
 Runs AS the nhtsa-pipeline service account (RUN_AS_ROBOT=1): no key file, no impersonation.
@@ -38,6 +38,7 @@ def main():
 
     landed = p.land_complaints(prefix)
     p.load_raw_complaints(landed)
+    p.load_raw_recalls(p.land_recalls(prefix))
     # cautious: only run tests whose parents are ALL selected. Without it, gold's "every gold VIN
     # is in the sample" test runs here against last week's gold, before gold is rebuilt.
     dbt("build", "--select", "stg_complaints", "stg_vin_sample", "stg_vins_to_decode",

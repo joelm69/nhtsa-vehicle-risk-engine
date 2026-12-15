@@ -65,12 +65,22 @@ models:
         tests: [not_null]
 
   - name: gold_complaints_alerts
-    description: "Early warning: each vehicle's monthly complaints compared with the median of its previous 12 months."
+    description: "Early warning: each vehicle's monthly complaints that don't mention a recall, compared with the median of its previous 12 months."
     columns:
       - name: z_score
         tests: [not_null]
       - name: is_alert
         tests: [not_null]
+
+  - name: gold_alerts_vs_recalls
+    description: "Each vehicle-month with at least 20 complaints (alerts and ordinary months) with the same-part recalls around it: reaction (recall came first), early warning (recall came after), no recall, or too recent to tell."
+    columns:
+      - name: outcome
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['reaction', 'early_warning', 'no_recall', 'too_recent']
 
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
@@ -128,12 +138,57 @@ unit_tests:
     given:
       - input: ref('gold_complaints_monthly')
         rows:   # 11 months without complaints sit between the two rows of each vehicle
-          - {make: 'FORD',  model: 'ESCAPE', model_year: 2020, received_month: '2024-01-01', complaints: 1}
-          - {make: 'FORD',  model: 'ESCAPE', model_year: 2020, received_month: '2025-01-01', complaints: 15}
-          - {make: 'FORD',  model: 'ESCAPE', model_year: 2021, received_month: '2025-01-01', complaints: 10}
-          - {make: 'HONDA', model: 'PILOT',  model_year: 2020, received_month: '2024-01-01', complaints: 1}
-          - {make: 'HONDA', model: 'PILOT',  model_year: 2020, received_month: '2025-01-01', complaints: 19}
+          - {make: 'FORD',  model: 'ESCAPE', model_year: 2020, received_month: '2024-01-01', complaints: 1,  complaints_without_recall_mention: 1}
+          - {make: 'FORD',  model: 'ESCAPE', model_year: 2020, received_month: '2025-01-01', complaints: 15, complaints_without_recall_mention: 15}
+          - {make: 'FORD',  model: 'ESCAPE', model_year: 2021, received_month: '2025-01-01', complaints: 10, complaints_without_recall_mention: 10}
+          - {make: 'HONDA', model: 'PILOT',  model_year: 2020, received_month: '2024-01-01', complaints: 1,  complaints_without_recall_mention: 1}
+          - {make: 'HONDA', model: 'PILOT',  model_year: 2020, received_month: '2025-01-01', complaints: 40, complaints_without_recall_mention: 19}
     expect:
-      rows:   # both jumped, but the Pilot is below the minimum of 20
-        - {make: 'FORD',  model: 'ESCAPE', received_month: '2025-01-01', complaints: 25, normal_complaints: 0, mad: 0, z_score: 16.9, is_alert: true}
-        - {make: 'HONDA', model: 'PILOT',  received_month: '2025-01-01', complaints: 19, normal_complaints: 0, mad: 0, z_score: 12.8, is_alert: false}
+      rows:   # both jumped, but the Pilot has only 19 complaints that don't mention a recall
+        - {make: 'FORD',  model: 'ESCAPE', received_month: '2025-01-01', complaints: 25, normal_complaints: 0, mad: 0, z_score: 16.9, is_alert: true, all_complaints: 25}
+        - {make: 'HONDA', model: 'PILOT',  received_month: '2025-01-01', complaints: 19, normal_complaints: 0, mad: 0, z_score: 12.8, is_alert: false, all_complaints: 40}
+
+  - name: test_alert_outcome_before_or_after_recall
+    model: gold_alerts_vs_recalls
+    given:
+      - input: ref('gold_complaints_alerts')
+        rows:
+          - {make: 'FORD',  model: 'ESCAPE',  received_month: '2023-12-01', complaints: 40, normal_complaints: 10, z_score: 5.0, is_alert: true}
+          - {make: 'HONDA', model: 'PILOT',   received_month: '2023-03-01', complaints: 20, normal_complaints: 5,  z_score: 4.0, is_alert: true}
+          - {make: 'JEEP',  model: 'COMPASS', received_month: '2022-01-01', complaints: 20, normal_complaints: 5,  z_score: 3.5, is_alert: true}
+          - {make: 'KIA',   model: 'EV6',     received_month: '2026-06-01', complaints: 20, normal_complaints: 5,  z_score: 6.0, is_alert: true}
+          - {make: 'KIA',   model: 'EV6',     received_month: '2026-05-01', complaints: 12, normal_complaints: 10, z_score: 0.5, is_alert: false}
+      - input: ref('stg_complaints')
+        format: sql   # one row per complaint; only the part each month is mostly about matters
+        rows: |
+          select 'E' || cast(n as string) as odi_number, 'FORD' as complaint_make, 'ESCAPE' as complaint_model, 2020 as model_year, date '2023-12-05' as date_received, 'ENGINE' as component, false as mentions_recall from unnest(generate_array(1, 40)) as n
+          union all
+          select 'P' || cast(n as string), 'HONDA', 'PILOT', 2020, date '2023-03-05', 'SERVICE BRAKES', false from unnest(generate_array(1, 20)) as n
+          union all
+          select 'C' || cast(n as string), 'JEEP', 'COMPASS', 2020, date '2022-01-05', 'AIR BAGS', false from unnest(generate_array(1, 20)) as n
+          union all
+          select 'K' || cast(n as string), 'KIA', 'EV6', 2023, date '2026-06-05', 'ELECTRICAL SYSTEM', false from unnest(generate_array(1, 20)) as n
+      - input: ref('stg_recalls')
+        rows:   # Escape: two rows (model years) of one engine recall, and a later seat belt recall that must not match
+          - {campaign_number: '23V100', recall_make: 'FORD',  recall_model: 'ESCAPE',  report_received_date: '2023-11-20', component: 'ENGINE AND ENGINE COOLING:EXHAUST SYSTEM', potentially_affected: 1000}
+          - {campaign_number: '23V100', recall_make: 'FORD',  recall_model: 'ESCAPE',  report_received_date: '2023-11-20', component: 'ENGINE AND ENGINE COOLING:EXHAUST SYSTEM', potentially_affected: 1000}
+          - {campaign_number: '23V101', recall_make: 'FORD',  recall_model: 'ESCAPE',  report_received_date: '2023-11-25', component: 'SEAT BELTS:FRONT', potentially_affected: 5}
+          - {campaign_number: '23V200', recall_make: 'HONDA', recall_model: 'PILOT',   report_received_date: '2023-08-15', component: 'SERVICE BRAKES, HYDRAULIC:FOUNDATION', potentially_affected: 5000}
+          - {campaign_number: '21V300', recall_make: 'JEEP',  recall_model: 'COMPASS', report_received_date: '2022-03-01', component: 'STEERING', potentially_affected: 300}
+          - {campaign_number: '26V900', recall_make: 'TESLA', recall_model: 'MODEL 3', report_received_date: '2026-12-01', component: 'STEERING', potentially_affected: 1}
+      - input: ref('part_groups')
+        rows:
+          - {system: 'ENGINE',                    part_group: 'Engine and fuel'}
+          - {system: 'ENGINE AND ENGINE COOLING', part_group: 'Engine and fuel'}
+          - {system: 'SEAT BELTS',                part_group: 'Seats and belts'}
+          - {system: 'SERVICE BRAKES',            part_group: 'Brakes'}
+          - {system: 'SERVICE BRAKES, HYDRAULIC', part_group: 'Brakes'}
+          - {system: 'AIR BAGS',                  part_group: 'Air bags'}
+          - {system: 'STEERING',                  part_group: 'Steering'}
+          - {system: 'ELECTRICAL SYSTEM',         part_group: 'Electrical'}
+    expect:
+      rows:   # Escape: engine recall 11 days before. Pilot: brake recall 5 months after. Compass: only a steering recall, not air bags
+        - {make: 'FORD',  model: 'ESCAPE',  received_month: '2023-12-01', recall_before_campaign: '23V100', lead_months: null, outcome: 'reaction'}
+        - {make: 'HONDA', model: 'PILOT',   received_month: '2023-03-01', recall_before_campaign: null,     lead_months: 5,    outcome: 'early_warning'}
+        - {make: 'JEEP',  model: 'COMPASS', received_month: '2022-01-01', recall_before_campaign: null,     lead_months: null, outcome: 'no_recall'}
+        - {make: 'KIA',   model: 'EV6',     received_month: '2026-06-01', recall_before_campaign: null,     lead_months: null, outcome: 'too_recent'}

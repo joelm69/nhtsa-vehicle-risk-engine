@@ -14,6 +14,12 @@ select
     safe_cast(DEATHS as int64)                    as deaths,
     nullif(COMPDESC, '')                          as component,
     safe.parse_date('%Y%m%d', FAILDATE)           as fail_date,
-    safe.parse_date('%Y%m%d', DATEA)              as date_received
+    safe.parse_date('%Y%m%d', DATEA)              as date_received,
+    -- Only this yes/no leaves raw, never the text. "Should be recalled" is an early signal, so
+    -- it doesn't count; "my car is under recall" usually means a reaction to a recall.
+    regexp_contains(upper(CDESCR), r'RECALL')
+        and not regexp_contains(upper(CDESCR),
+            r'(SHOULD|NEEDS? TO|MUST|NEED A|WHY IS(N.T| THERE NOT)) (BE )?(A )?RECALL|NO RECALL|NOT (BEEN |UNDER |PART OF )?(A |ANY )?RECALL')
+                                                  as mentions_recall
 from {{ source('nhtsa_raw', 'raw_complaints') }}
 where PROD_TYPE = 'V'

@@ -1,0 +1,38 @@
+system,part_group
+ENGINE,Engine and fuel
+ENGINE AND ENGINE COOLING,Engine and fuel
+FUEL/PROPULSION SYSTEM,Engine and fuel
+"FUEL SYSTEM, GASOLINE",Engine and fuel
+"FUEL SYSTEM, DIESEL",Engine and fuel
+"FUEL SYSTEM, OTHER",Engine and fuel
+HYBRID PROPULSION SYSTEM,Engine and fuel
+POWER TRAIN,Power train
+ELECTRICAL SYSTEM,Electrical
+SERVICE BRAKES,Brakes
+"SERVICE BRAKES, HYDRAULIC",Brakes
+"SERVICE BRAKES, AIR",Brakes
+"SERVICE BRAKES, ELECTRIC",Brakes
+"SERVICE BRAKES, HYDRAULIC; AUTOHOLD BRAKE SYSTEM/BRAKE HOLD",Brakes
+PARKING BRAKE,Brakes
+AIR BAGS,Air bags
+SEAT BELTS,Seats and belts
+SEATS,Seats and belts
+CHILD SEAT,Seats and belts
+STEERING,Steering
+SUSPENSION,Wheels and suspension
+WHEELS,Wheels and suspension
+TIRES,Wheels and suspension
+STRUCTURE,Body and structure
+LATCHES/LOCKS/LINKAGES,Body and structure
+TRAILER HITCHES,Body and structure
+EXTERIOR LIGHTING,Lights and visibility
+INTERIOR LIGHTING,Lights and visibility
+VISIBILITY,Lights and visibility
+VISIBILITY/WIPER,Lights and visibility
+BACK OVER PREVENTION,Lights and visibility
+FORWARD COLLISION AVOIDANCE,Driver assistance
+LANE DEPARTURE,Driver assistance
+VEHICLE SPEED CONTROL,Driver assistance
+ELECTRONIC STABILITY CONTROL (ESC),Driver assistance
+ELECTRONIC STABILITY CONTROL,Driver assistance
+TRACTION CONTROL SYSTEM,Driver assistance

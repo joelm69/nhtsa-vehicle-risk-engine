@@ -23,7 +23,7 @@ def complaints_weekly():
         task_id="dbt_build_complaints",
         bash_command=(
             "/usr/local/airflow/dbt_venv/bin/dbt build "
-            "--select stg_complaints gold_complaints_monthly+ "
+            "--select stg_complaints stg_recalls gold_complaints_monthly+ "
             "--project-dir /usr/local/airflow/nhtsa_dbt "
             "--target-path /tmp/dbt_target_complaints --log-path /tmp/dbt_logs_complaints"
         ),

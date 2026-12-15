@@ -26,6 +26,7 @@ BUCKET = "nhtsa-517016-raw"
 LOCATION = "us-central1"
 RAW_VPIC = f"{PROJECT}.nhtsa_raw.raw_vpic_decoded"
 RAW_COMPLAINTS = f"{PROJECT}.nhtsa_raw.raw_complaints"
+RAW_RECALLS = f"{PROJECT}.nhtsa_raw.raw_recalls"
 VINS_TO_DECODE = f"{PROJECT}.nhtsa_staging.stg_vins_to_decode"
 GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicles_tableau"  # specs + BigQuery ML segment
 SHEET_ID = "1Mw_dGuHqZNFEBbauBVPnybDsWBvGBp18llUKrmrktyI"
@@ -50,6 +51,18 @@ CMPL_FIELDS = [
     "ORIG_EQUIP_YN", "MANUF_DT", "SEAT_TYPE", "RESTRAINT_TYPE", "DEALER_NAME", "DEALER_TEL",
     "DEALER_CITY", "DEALER_STATE", "DEALER_ZIP", "PROD_TYPE", "REPAIRED_YN", "MEDICAL_ATTN",
     "VEHICLES_TOWED_YN", "STATE_OF_INCIDENT", "VEHICLE_OPERATOR",
+]
+
+# NHTSA recall file for campaigns from 2010 on (model years 2017-2026 are all in it)
+RECALL_URL = "https://static.nhtsa.gov/odi/ffdd/rcl/{name}.zip"
+RECALL_FILES = ["FLAT_RCL_POST_2010"]
+# The 29 tab-separated fields, in order, from NHTSA's RCL.txt field guide
+RCL_FIELDS = [
+    "RECORD_ID", "CAMPNO", "MAKETXT", "MODELTXT", "YEARTXT", "MFGCAMPNO", "COMPNAME", "MFGNAME",
+    "BGMAN", "ENDMAN", "RCLTYPECD", "POTAFF", "ODATE", "INFLUENCED_BY", "MFGTXT", "RCDATE",
+    "DATEA", "RPNO", "FMVSS", "DESC_DEFECT", "CONEQUENCE_DEFECT", "CORRECTIVE_ACTION", "NOTES",
+    "RCL_CMPT_ID", "MFR_COMP_NAME", "MFR_COMP_DESC", "MFR_COMP_PTNO", "DO_NOT_DRIVE",
+    "PARK_OUTSIDE",
 ]
 
 CLOUD = "https://www.googleapis.com/auth/cloud-platform"
@@ -131,15 +144,23 @@ def _download_zip(url, dest, tries=5):
 
 # ---------------------------------------------------------------- tasks
 def land_complaints(run_prefix):
+    return _land_bulk(COMPLAINT_URL, COMPLAINT_FILES, f"complaints_bulk/{run_prefix}", "complaint")
+
+
+def land_recalls(run_prefix):
+    return _land_bulk(RECALL_URL, RECALL_FILES, f"recalls_bulk/{run_prefix}", "recall")
+
+
+def _land_bulk(url, names, folder, label):
     """Extract + Load step 1: land each bulk file in GCS, untouched in content. NHTSA ships zip;
     BigQuery reads gzip, not zip, so we re-compress the identical text as .txt.gz (lossless,
     same bytes inside) and store only that: half the upload of keeping both.
     Returns the .gz URIs and the total line count, used to reconcile the BigQuery load."""
     uris, lines = [], 0
     with tempfile.TemporaryDirectory() as tmp:
-        for name in COMPLAINT_FILES:
+        for name in names:
             zip_path = os.path.join(tmp, f"{name}.zip")
-            _download_zip(COMPLAINT_URL.format(name=name), zip_path)
+            _download_zip(url.format(name=name), zip_path)
 
             gz_path = os.path.join(tmp, f"{name}.txt.gz")
             n = 0
@@ -147,40 +168,48 @@ def land_complaints(run_prefix):
                 for line in src:
                     dst.write(line)
                     n += 1
-            gz_name = f"complaints_bulk/{run_prefix}/{name}.txt.gz"
+            gz_name = f"{folder}/{name}.txt.gz"
             _write_file_once(gz_name, gz_path, "application/gzip")
             uris.append(f"gs://{BUCKET}/{gz_name}")
             lines += n
-            print(f"{name}: {n} complaint rows landed")
+            print(f"{name}: {n} {label} rows landed")
             os.remove(zip_path)
             os.remove(gz_path)
-    print("Total complaint rows:", lines)
+    print(f"Total {label} rows:", lines)
     return {"uris": uris, "rows": lines}
 
 
 def load_raw_complaints(landed):
-    """Load every landed file into raw_complaints as all-STRING columns (no type guessing),
+    return _load_raw(landed, RAW_COMPLAINTS, CMPL_FIELDS)
+
+
+def load_raw_recalls(landed):
+    return _load_raw(landed, RAW_RECALLS, RCL_FIELDS)
+
+
+def _load_raw(landed, table, fields):
+    """Load every landed file into a raw table as all-STRING columns (no type guessing),
     replacing the previous snapshot. GCS keeps every week's files, so raw history is never lost."""
     from google.cloud import bigquery
 
     client = _bq()
     job = client.load_table_from_uri(
         landed["uris"],
-        RAW_COMPLAINTS,
+        table,
         job_config=bigquery.LoadJobConfig(
             source_format=bigquery.SourceFormat.CSV,
             field_delimiter="\t",
             quote_character="",          # narratives contain quotes: treat them as plain text
-            schema=[bigquery.SchemaField(f, "STRING") for f in CMPL_FIELDS],
+            schema=[bigquery.SchemaField(f, "STRING") for f in fields],
             write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
             encoding="UTF-8",
         ),
     )
     job.result()
-    loaded = client.get_table(RAW_COMPLAINTS).num_rows
+    loaded = client.get_table(table).num_rows
     if loaded != landed["rows"]:  # reconcile: lines landed = rows loaded
-        raise ValueError(f"raw_complaints has {loaded} rows, files had {landed['rows']}")
-    print("raw_complaints rows:", loaded)
+        raise ValueError(f"{table} has {loaded} rows, files had {landed['rows']}")
+    print(table, "rows:", loaded)
     return loaded
 
 
