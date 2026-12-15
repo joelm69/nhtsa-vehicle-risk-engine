@@ -1,7 +1,7 @@
 """Cloud Run Job entrypoint: the same steps, in the same order, as the vpic_weekly Airflow DAG.
 
 land_complaints -> load_raw_complaints -> land/load recalls -> dbt (sample) -> decode_new_vins -> load_raw_vpic
--> dbt build -> export_sheet
+-> dbt build -> export_sheet -> export_complaints_sheet
 
 Runs AS the nhtsa-pipeline service account (RUN_AS_ROBOT=1): no key file, no impersonation.
 Cloud Scheduler triggers it weekly. Airflow on the laptop stays the dev/test environment.
@@ -47,6 +47,7 @@ def main():
     p.load_raw_vpic(decoded)
     dbt("build")
     p.export_gold_to_sheet()
+    p.export_complaints_to_sheet()
     print("Done.", flush=True)
 
 

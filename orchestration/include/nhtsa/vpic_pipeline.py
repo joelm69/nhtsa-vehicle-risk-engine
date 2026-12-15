@@ -8,6 +8,7 @@ Security: no key files. Every GCP call impersonates the least-privilege robot
 (nhtsa-pipeline), starting from the read-only ADC file mounted into the container.
 """
 
+import datetime
 import gzip
 import json
 import os
@@ -31,6 +32,7 @@ VINS_TO_DECODE = f"{PROJECT}.nhtsa_staging.stg_vins_to_decode"
 GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicles_tableau"  # specs + BigQuery ML segment
 SHEET_ID = "1Mw_dGuHqZNFEBbauBVPnybDsWBvGBp18llUKrmrktyI"
 SHEET_TAB = "Nhtsa_Gold_Vehicle_Specs_Sheet"
+COMPLAINTS_SHEET_ID = "1agozchwJ4zH5N1aWm7e0RsDSGt3LJcxHOuqDcHfX0JA"  # "NHTSA Complaints Alerts"
 
 VPIC_BATCH_LIMIT = 50  # vPIC fails above 50 VINs per call (and still returns HTTP 200)
 
@@ -298,7 +300,9 @@ def export_table_to_sheet(table, sheet_id, tab_name, order_by, budget_mb=SHEET_B
 
     result = _bq().query(f"select * from `{table}` order by {order_by}").result()
     header = [f.name for f in result.schema]
-    rows = [["" if v is None else v for v in row.values()] for row in result]
+    # Dates as ISO text (2026-12-01): the Sheets API can't send date objects
+    rows = [["" if v is None else v.isoformat() if isinstance(v, datetime.date) else v
+             for v in row.values()] for row in result]
 
     buf = io.StringIO()
     csv.writer(buf).writerows([header] + rows)
@@ -324,3 +328,11 @@ def export_table_to_sheet(table, sheet_id, tab_name, order_by, budget_mb=SHEET_B
 def export_gold_to_sheet():
     """Week 1 export: gold vehicle specs to the Sheet Tableau Public reads from."""
     return export_table_to_sheet(GOLD_TABLE, SHEET_ID, SHEET_TAB, "make, model, model_year, vin")
+
+
+def export_complaints_to_sheet():
+    """Complaints dashboard: the alerts and how they line up with recalls, one tab each."""
+    export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_alerts_tableau", COMPLAINTS_SHEET_ID,
+                          "alerts_monthly", "make, model, received_month")
+    export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_alerts_vs_recalls", COMPLAINTS_SHEET_ID,
+                          "alerts_vs_recalls", "make, model, received_month")
