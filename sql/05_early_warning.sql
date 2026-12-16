@@ -75,3 +75,23 @@ where is_alert
   and received_month >= '2026-01-01'
 order by z_score desc
 limit 15;
+
+select
+    component,
+    count(distinct odi_number) as complaints
+from nhtsa_staging.stg_complaints
+where complaint_make = 'FORD'
+  and complaint_model = 'BRONCO SPORT'
+  and date_received >= '2026-12-01'
+group by component
+order by complaints desc;
+
+select
+    date_trunc(fail_date, month) as fail_month,
+    count(distinct odi_number) as complaints
+from nhtsa_staging.stg_complaints
+where complaint_make = 'FORD'
+  and complaint_model = 'BRONCO SPORT'
+  and date_received >= '2026-12-01'
+group by fail_month
+order by fail_month desc;
