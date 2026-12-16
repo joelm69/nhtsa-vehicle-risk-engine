@@ -338,3 +338,6 @@ def export_complaints_to_sheet():
                           "alerts_vs_recalls", "make, model, received_month")
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_severity_by_powertrain", COMPLAINTS_SHEET_ID,
                           "severity_by_powertrain", "powertrain, model_year, make")
+    # Every number quoted on the portfolio page; the page reads this tab as a published CSV
+    export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_page_stats", COMPLAINTS_SHEET_ID,
+                          "page_stats", "stat_key")

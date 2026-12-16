@@ -89,6 +89,17 @@ models:
         tests:
           - not_null
 
+  - name: gold_page_stats
+    description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
+    columns:
+      - name: stat_key
+        tests:
+          - unique
+          - not_null
+      - name: value
+        tests:
+          - not_null
+
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
 unit_tests:

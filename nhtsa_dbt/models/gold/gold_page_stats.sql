@@ -1,0 +1,132 @@
+-- Every number quoted on the portfolio page, one row each, so the page updates with the weekly run.
+-- `display` is the text the page shows; `value` is the raw number for checks.
+-- The sentences around these numbers are guarded by tests/assert_page_claims_still_true.sql.
+with specs as (
+    select * from {{ ref('gold_vehicle_specs') }}
+),
+weight_gap as (
+    -- BEV minus ICE average curb weight within each body class with at least 20 of each
+    select
+        avg(if(powertrain_group = 'BEV', curb_weight_lb, null))
+          - avg(if(powertrain_group = 'ICE', curb_weight_lb, null)) as gap
+    from specs
+    group by body_class
+    having countif(powertrain_group = 'BEV' and curb_weight_lb is not null) >= 20
+       and countif(powertrain_group = 'ICE' and curb_weight_lb is not null) >= 20
+),
+r2_by_powertrain as (
+    -- how much of the variation in weight model year explains, per powertrain (CORR squared)
+    select pow(corr(curb_weight_lb, model_year), 2) as r2
+    from specs
+    where curb_weight_lb is not null
+      and powertrain_group in ('BEV', 'Hybrid', 'ICE')   -- the three groups the weight chart compares
+    group by powertrain_group
+),
+outcomes as (
+    -- alerts vs ordinary busy months, only months whose outcome is known
+    select
+        countif(is_alert and outcome = 'early_warning')                       as x_alert,
+        countif(is_alert)                                                     as n_alert,
+        countif(not is_alert and outcome = 'early_warning')                   as x_ordinary,
+        countif(not is_alert)                                                 as n_ordinary,
+        countif(is_alert and z_score >= 10 and outcome = 'early_warning')     as x_strong,
+        countif(is_alert and z_score >= 10)                                   as n_strong
+    from {{ ref('gold_alerts_vs_recalls') }}
+    where outcome != 'too_recent'
+),
+z_test as (
+    -- two-proportion z-test: strongest alerts vs ordinary months
+    select *,
+        abs((x_strong / n_strong - x_ordinary / n_ordinary)
+            / sqrt(((x_strong + x_ordinary) / (n_strong + n_ordinary))
+                   * (1 - (x_strong + x_ordinary) / (n_strong + n_ordinary))
+                   * (1 / n_strong + 1 / n_ordinary))) as z
+    from outcomes
+),
+p_value as (
+    -- BigQuery has no normal-curve function: Zelen & Severo approximation (error < 1e-7)
+    select *,
+        2 * exp(-z * z / 2) / sqrt(2 * acos(-1))
+          * (0.319381530 * t - 0.356563782 * pow(t, 2) + 1.781477937 * pow(t, 3)
+             - 1.821255978 * pow(t, 4) + 1.330274429 * pow(t, 5)) as p
+    from (select *, 1 / (1 + 0.2316419 * z) as t from z_test)
+),
+severity as (
+    select
+        powertrain,
+        100 * sum(crashes) / sum(complaints)                  as crash_pct,
+        100 * sum(fires) / sum(complaints)                    as fire_pct,
+        100 * sum(complaints_with_deaths) / sum(complaints)   as death_pct
+    from {{ ref('gold_severity_by_powertrain') }}
+    group by powertrain
+),
+ev_vs_petrol_by_year as (
+    select
+        model_year,
+        sum(if(powertrain = 'BEV', crashes, 0)) / nullif(sum(if(powertrain = 'BEV', complaints, 0)), 0)
+          > sum(if(powertrain = 'ICE', crashes, 0)) / nullif(sum(if(powertrain = 'ICE', complaints, 0)), 0) as ev_crash_higher,
+        sum(if(powertrain = 'BEV', fires, 0)) / nullif(sum(if(powertrain = 'BEV', complaints, 0)), 0)
+          < sum(if(powertrain = 'ICE', fires, 0)) / nullif(sum(if(powertrain = 'ICE', complaints, 0)), 0)   as ev_fire_lower
+    from {{ ref('gold_severity_by_powertrain') }}
+    group by model_year
+),
+stats as (
+    select 'complaints_loaded' as stat_key, (select count(*) from {{ source('nhtsa_raw', 'raw_complaints') }}) as value
+    union all select 'vehicles_decoded',  (select count(*) from specs)
+    union all select 'makes_decoded',     (select count(distinct make) from specs)
+    union all select 'plants',            (select count(distinct concat(plant_city, '|', plant_country)) from specs where plant_city is not null)
+    union all select 'plant_countries',   (select count(distinct plant_country) from specs where plant_country is not null)
+    union all select 'pct_us_built',      (select 100 * countif(plant_country = 'United States') / countif(plant_country is not null) from specs)
+    union all select 'segments',          (select count(distinct vehicle_segment) from {{ ref('gold_vehicle_segments') }})
+    union all select 'pct_heavy_pickups_bev', (
+        select 100 * countif(v.powertrain_group = 'BEV') / count(*)
+        from {{ ref('gold_vehicle_segments') }} s join specs v using (vin)
+        where s.vehicle_segment = 'Heavy-duty pickups')
+    union all select 'ev_weight_gap_min', (select min(gap) from weight_gap)
+    union all select 'ev_weight_gap_max', (select max(gap) from weight_gap)
+    union all select 'max_r2_pct',        (select 100 * max(r2) from r2_by_powertrain)
+    union all select 'vehicle_recalls',   (select count(*) from {{ ref('stg_recalls') }})
+    union all select 'complaint_spikes',  (select countif(is_alert) from {{ ref('gold_complaints_alerts') }})
+    union all select 'spike_vehicles',    (select count(distinct concat(make, '|', model)) from {{ ref('gold_complaints_alerts') }} where is_alert)
+    union all select 'pct_spikes_early_warning',    (select 100 * x_alert / n_alert from outcomes)
+    union all select 'pct_ordinary_early_warning',  (select 100 * x_ordinary / n_ordinary from outcomes)
+    union all select 'pct_strong_spikes_early_warning', (select 100 * x_strong / n_strong from outcomes)
+    union all select 'strong_spikes_p_value', (select p from p_value)
+    union all select 'ev_crash_pct',      (select crash_pct from severity where powertrain = 'BEV')
+    union all select 'hybrid_crash_pct',  (select crash_pct from severity where powertrain = 'Hybrid')
+    union all select 'diesel_crash_pct',  (select crash_pct from severity where powertrain = 'Diesel')
+    union all select 'petrol_crash_pct',  (select crash_pct from severity where powertrain = 'ICE')
+    union all select 'ev_fire_pct',       (select fire_pct from severity where powertrain = 'BEV')
+    union all select 'hybrid_fire_pct',   (select fire_pct from severity where powertrain = 'Hybrid')
+    union all select 'diesel_fire_pct',   (select fire_pct from severity where powertrain = 'Diesel')
+    union all select 'petrol_fire_pct',   (select fire_pct from severity where powertrain = 'ICE')
+    union all select 'ev_death_pct',      (select death_pct from severity where powertrain = 'BEV')
+    union all select 'hybrid_death_pct',  (select death_pct from severity where powertrain = 'Hybrid')
+    union all select 'diesel_death_pct',  (select death_pct from severity where powertrain = 'Diesel')
+    union all select 'petrol_death_pct',  (select death_pct from severity where powertrain = 'ICE')
+    union all select 'pct_unmatched_complaints', (
+        select 100 * sum(if(powertrain = 'Unmatched', complaints, 0)) / sum(complaints)
+        from {{ ref('gold_severity_by_powertrain') }})
+    union all select 'model_years',       (select count(*) from ev_vs_petrol_by_year)
+    union all select 'first_model_year',  (select min(model_year) from ev_vs_petrol_by_year)
+    union all select 'last_model_year',   (select max(model_year) from ev_vs_petrol_by_year)
+    union all select 'years_ev_crash_higher', (select countif(ev_crash_higher) from ev_vs_petrol_by_year)
+    union all select 'years_ev_fire_lower',   (select countif(ev_fire_lower) from ev_vs_petrol_by_year)
+)
+select
+    stat_key,
+    value,
+    case
+        when stat_key = 'complaints_loaded'                     then format('%.2fM', value / 1e6)
+        when stat_key = 'vehicle_recalls'                       then format('%dk', cast(round(value / 1000) as int64))
+        when stat_key in ('ev_weight_gap_min', 'ev_weight_gap_max')
+                                                                then format("%'d", cast(round(value, -2) as int64))
+        when stat_key = 'strong_spikes_p_value'                 then format('%.2f', value)
+        when stat_key in ('first_model_year', 'last_model_year') then format('%d', cast(value as int64))
+        when stat_key like '%death_pct'                         then format('%.2f%%', value)
+        when stat_key like '%crash_pct' or stat_key like '%fire_pct'
+                                                                then format('%.1f%%', value)
+        when stat_key like 'pct_%' or stat_key = 'max_r2_pct'   then format('%d%%', cast(round(value) as int64))
+        else format("%'d", cast(round(value) as int64))
+    end as display
+from stats
