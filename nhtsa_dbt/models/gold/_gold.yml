@@ -82,6 +82,13 @@ models:
               arguments:
                 values: ['reaction', 'early_warning', 'no_recall', 'too_recent']
 
+  - name: gold_severity_by_powertrain
+    description: "Complaints that mention a fire, crash, injury or death per powertrain (BEV, Hybrid, ICE, Diesel, Unknown, Unmatched) and model year. Shares are a share of complaints, not a rate per car on the road."
+    columns:
+      - name: powertrain
+        tests:
+          - not_null
+
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.
 unit_tests:
@@ -131,7 +138,7 @@ unit_tests:
           - {odi_number: '102', complaint_make: 'FORD', complaint_model: 'ESCAPE', model_year: 1999, date_received: '2024-03-20', crash: false, fire: false, injured: 0, deaths: 0}
     expect:
       rows:   # complaint 102 is missing on purpose: its model year is outside the window
-        - {make: 'FORD', model: 'ESCAPE', model_year: 2020, received_month: '2024-03-01', complaints: 2, crashes: 1, fires: 1, injured: 2, deaths: 0}
+        - {make: 'FORD', model: 'ESCAPE', model_year: 2020, received_month: '2024-03-01', complaints: 2, crashes: 1, fires: 1, injured: 2, deaths: 0, complaints_with_injuries: 1, complaints_with_deaths: 0}
 
   - name: test_alert_needs_spike_and_minimum
     model: gold_complaints_alerts

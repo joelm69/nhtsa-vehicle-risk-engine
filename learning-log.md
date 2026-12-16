@@ -2,6 +2,18 @@
 
 Each entry has the concept, an example from this project, and any mistake made along the way.
 
+## Bias rules (whole project)
+
+This is a full analytics project, not a case for or against any group. Every analysis follows these rules:
+
+1. **Every group, every measure.** Compare all groups (BEV, Hybrid, ICE, Diesel, every make) on all outcomes (fires, crashes, injured, deaths). Never pick one measure for one group. *Broken 2026-12-16: a fire-only table made EVs look better; crashes told the opposite story.*
+2. **Show what fell out.** Report the rows a join or filter drops (e.g. `Unmatched`, 38% of complaints) and keep them visible in charts.
+3. **Share of complaints is not risk.** Without sales or registrations there is no rate per car. Titles say "complaints mention", never "cars catch fire" or "safer".
+4. **Check confounders before a headline.** Age (model year), make mix, and how owners complain. Say which ones were checked and which were not.
+5. **Base rate first.** Compare against ordinary months or other groups before calling anything a signal (alerts vs recalls: 31% vs 31%).
+6. **Significant is not important or causal.** Large samples make small gaps significant. Report the size of the gap, not only the p-value.
+7. **Neutral wording.** Headlines state the finding and its main limit; no loaded words.
+
 | Date | Concept | Example from the project | Mistake / lesson |
 |---|---|---|---|
 | 2026-12-07 | **Granularity**: what one row represents | vPIC `GetMakesForVehicleType/car`: one row = one make; key = `MakeId` | First definition was too broad ("level of detail"). For tables, say "one row = one ___". |
@@ -89,3 +101,5 @@ Each entry has the concept, an example from this project, and any mistake made a
 | 2026-12-15 | **Significance and sample size** | BEV vs ICE fire share 0.74% vs 1.09%: z = -4.84, p ≈ 0.0000013. Alerts 38% vs 31% gave p = 0.11 | A smaller gap became significant because the groups were about 100 times bigger, so the standard error shrank. |
 | 2026-12-15 | **Controlling for a confounder** | Age: 2021–2026 only gave BEV 0.65% vs ICE 1.02%, gap unchanged (z = -4.21). Make: Tesla is 47% of BEV complaints; within makes selling both, BEV lower at 5 of 9 | Predicted removing old cars would shrink the gap. It didn't; age explained little. |
 | 2026-12-15 | **Share of complaints is not risk** | Headline: "EV complaints mention fire a third less often than petrol-car complaints" | Said EVs can't be called safer because their group is small. Wrong: the z-test covers size. The reason is the denominator (complaints, not cars) and that fire is one part of safety. |
+| 2026-12-16 | **Cherry-picking one measure** | Fire alone: EV complaints mention fire less (0.64% vs 1.02%). Adding crashes, injured and deaths: EV complaints mention crashes about twice as often (8.48% vs 4.42%). Model renamed `gold_severity_by_powertrain`, all powertrains, four outcomes | Built a fire-only table first. One measure picked for one group tells half the story; compare every group on every outcome. |
+| 2026-12-16 | **Outliers in a sum** | BEV "deaths per 1,000 complaints" was 12× ICE, but two Tesla complaints reported 99 and 50 deaths (149 of 185). Switched to complaints that mention a death or injury (`countif(deaths > 0)`): BEV 0.14% vs ICE 0.05% | Before a headline, ask which rows drive a total. Counting complaints, not people, stops one data-entry error from dominating a group. |
