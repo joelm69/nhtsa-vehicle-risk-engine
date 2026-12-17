@@ -117,7 +117,7 @@ select
     stat_key,
     value,
     case
-        when stat_key in ('complaints_loaded', 'vehicle_recalls') then format('%dk', cast(round(value / 1000) as int64))
+        when stat_key = 'vehicle_recalls'                       then format('%dk', cast(round(value / 1000) as int64))
         when stat_key in ('ev_weight_gap_min', 'ev_weight_gap_max')
                                                                 then format("%'d", cast(round(value, -2) as int64))
         when stat_key = 'strong_spikes_p_value'                 then format('%.2f', value)

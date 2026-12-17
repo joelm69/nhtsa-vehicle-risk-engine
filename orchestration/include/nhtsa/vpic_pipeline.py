@@ -10,6 +10,7 @@ Security: no key files. Every GCP call impersonates the least-privilege robot
 
 import datetime
 import gzip
+import io
 import json
 import os
 import tempfile
@@ -28,6 +29,7 @@ LOCATION = "us-central1"
 RAW_VPIC = f"{PROJECT}.nhtsa_raw.raw_vpic_decoded"
 RAW_COMPLAINTS = f"{PROJECT}.nhtsa_raw.raw_complaints"
 RAW_RECALLS = f"{PROJECT}.nhtsa_raw.raw_recalls"
+RAW_NCAP = f"{PROJECT}.nhtsa_raw.raw_ncap"
 VINS_TO_DECODE = f"{PROJECT}.nhtsa_staging.stg_vins_to_decode"
 GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicles_tableau"  # specs + BigQuery ML segment
 SHEET_ID = "1Mw_dGuHqZNFEBbauBVPnybDsWBvGBp18llUKrmrktyI"
@@ -66,6 +68,9 @@ RCL_FIELDS = [
     "RCL_CMPT_ID", "MFR_COMP_NAME", "MFR_COMP_DESC", "MFR_COMP_PTNO", "DO_NOT_DRIVE",
     "PARK_OUTSIDE",
 ]
+
+# NHTSA crash-test (NCAP) ratings, every rated vehicle since 1990: one plain CSV with a header row
+NCAP_URL = "https://static.nhtsa.gov/nhtsa/downloads/Safercar/Safercar_data.csv"
 
 CLOUD = "https://www.googleapis.com/auth/cloud-platform"
 SHEETS = "https://www.googleapis.com/auth/spreadsheets"
@@ -181,6 +186,40 @@ def _land_bulk(url, names, folder, label):
     return {"uris": uris, "rows": lines}
 
 
+def land_ncap(run_prefix):
+    """Extract + Load step 1 for crash-test ratings: land NHTSA's NCAP CSV in GCS as .csv.gz.
+    Rows are counted with a CSV parser, not by lines: footnote fields contain line breaks.
+    Returns the URI, the row count (to reconcile the load) and the header (the raw columns)."""
+    import csv
+
+    r = requests.get(NCAP_URL, timeout=300)
+    r.raise_for_status()
+    if "Content-Length" in r.headers and "Content-Encoding" not in r.headers \
+            and len(r.content) != int(r.headers["Content-Length"]):
+        raise ValueError(f"NCAP download cut short: {len(r.content)} of {r.headers['Content-Length']} bytes")
+    text = r.content.decode("utf-8")
+    records = list(csv.reader(io.StringIO(text, newline="")))
+    header, rows = records[0], records[1:]
+    bad = [i for i, row in enumerate(rows, start=2) if len(row) != len(header)]
+    if bad:  # a cut-off last record or a format change: stop before anything lands
+        raise ValueError(f"NCAP rows with the wrong number of fields (first at line {bad[0]})")
+
+    path = f"ncap_bulk/{run_prefix}/Safercar_data.csv.gz"
+    with tempfile.TemporaryDirectory() as tmp:
+        gz_path = os.path.join(tmp, "Safercar_data.csv.gz")
+        with gzip.open(gz_path, "wb") as f:
+            f.write(r.content)  # identical bytes inside the gzip
+        _write_file_once(path, gz_path, "application/gzip")
+    print(f"NCAP: {len(rows)} rows, {len(header)} columns landed")
+    return {"uris": [f"gs://{BUCKET}/{path}"], "rows": len(rows), "fields": header}
+
+
+def load_raw_ncap(landed):
+    """Comma-separated with quotes and a header row, unlike the tab files: override those options."""
+    return _load_raw(landed, RAW_NCAP, landed["fields"], field_delimiter=",", quote_character='"',
+                     skip_leading_rows=1, allow_quoted_newlines=True)
+
+
 def load_raw_complaints(landed):
     return _load_raw(landed, RAW_COMPLAINTS, CMPL_FIELDS)
 
@@ -189,10 +228,14 @@ def load_raw_recalls(landed):
     return _load_raw(landed, RAW_RECALLS, RCL_FIELDS)
 
 
-def _load_raw(landed, table, fields):
+def _load_raw(landed, table, fields, **csv_options):
     """Load every landed file into a raw table as all-STRING columns (no type guessing),
-    replacing the previous snapshot. GCS keeps every week's files, so raw history is never lost."""
+    replacing the previous snapshot. GCS keeps every week's files, so raw history is never lost.
+    Defaults fit NHTSA's tab files; csv_options overrides them (e.g. the NCAP CSV)."""
     from google.cloud import bigquery
+
+    # narratives contain quotes: in the tab files, treat them as plain text
+    options = {"field_delimiter": "\t", "quote_character": ""} | csv_options
 
     client = _bq()
     job = client.load_table_from_uri(
@@ -200,11 +243,10 @@ def _load_raw(landed, table, fields):
         table,
         job_config=bigquery.LoadJobConfig(
             source_format=bigquery.SourceFormat.CSV,
-            field_delimiter="\t",
-            quote_character="",          # narratives contain quotes: treat them as plain text
             schema=[bigquery.SchemaField(f, "STRING") for f in fields],
             write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
             encoding="UTF-8",
+            **options,
         ),
     )
     job.result()

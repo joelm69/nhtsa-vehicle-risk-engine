@@ -11,6 +11,8 @@ sources:
         description: "NHTSA bulk complaint files received 2015–2026, all 51 fields, untouched (all STRING). Replaced each run; GCS keeps every week's files."
       - name: raw_recalls
         description: "NHTSA recall file for campaigns from 2010 on, all 29 fields, untouched (all STRING). Replaced each run; GCS keeps every week's files."
+      - name: raw_ncap
+        description: "NHTSA crash-test (NCAP) ratings file Safercar_data.csv, every model year since 1990, all columns STRING. Replaced each run; GCS keeps every week's file."
       - name: raw_complaints_stream
         description: "Complaint messages consumed from Kafka. Appended, so replays and retries can leave duplicates."
 

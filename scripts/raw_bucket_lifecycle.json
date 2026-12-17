@@ -2,7 +2,7 @@
   "rule": [
     {
       "action": {"type": "Delete"},
-      "condition": {"age": 60, "matchesPrefix": ["complaints_bulk/", "recalls_bulk/"]}
+      "condition": {"age": 60, "matchesPrefix": ["complaints_bulk/", "recalls_bulk/", "ncap_bulk/"]}
     }
   ]
 }
