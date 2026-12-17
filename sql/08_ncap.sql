@@ -55,7 +55,7 @@ order by outcome;
 -- Query 3: rollover risk in four equal groups (quartiles), same measures
 -- Rollover risk = NHTSA's estimated chance of rollover in a single-vehicle crash (worst variant)
 with q as (
-    select *, ntile(4) over (order by rollover_risk) as risk_quartile
+    select *, ntile(4) over (order by rollover_risk, make, model, model_year) as risk_quartile   -- tie-break: same split every run
     from nhtsa_gold.gold_ncap_vs_complaints
     where matched_complaints
       and rollover_risk is not null
@@ -76,29 +76,14 @@ order by 1;
 
 -- Query 4: body type confounder. Is the rollover pattern real, or sedans vs trucks?
 -- Split rollover risk into low / high half WITHIN each body type, then compare inside each type.
--- vehicle_class is blank on most newer rows, so fall back to body_style.
-with body as (
-    select
-        make_key, model_key, model_year,
-        min(coalesce(vehicle_class, case
-            when upper(body_style) like '%PU/%'                 then 'TRUCK'
-            when upper(body_style) like '%SUV%'                 then 'SUV'
-            when regexp_contains(upper(body_style), r'^(VAN|PV|MV|WAGON)') then 'VAN'
-            else 'PASSENGER CAR' end))                          as body_type   -- 4 model years have 2 types: take first
-    from nhtsa_staging.stg_ncap
-    where overall_stars is not null
-    group by 1, 2, 3
-),
-g as (
-    select g.*, b.body_type,
-           ntile(2) over (partition by b.body_type order by g.rollover_risk) as risk_half   -- 1 = lower risk
-    from nhtsa_gold.gold_ncap_vs_complaints g
-    join body b
-      on b.make_key  = regexp_replace(g.make, r'[^A-Z0-9]', '')
-     and b.model_key = regexp_replace(g.model, r'[^A-Z0-9]', '')
-     and b.model_year = g.model_year
-    where g.matched_complaints
-      and g.rollover_risk is not null
+-- Result 2026-12-17: within a body type the halves differ by 0.4 points or less on crash share, direction mixed,
+-- between types the gap is big (sedans ~5.9%, trucks ~3.1%). Body type drives Query 3, not rollover risk.
+with g as (
+    select *,
+           ntile(2) over (partition by body_type order by rollover_risk, make, model, model_year) as risk_half   -- 1 = lower risk
+    from nhtsa_gold.gold_ncap_vs_complaints
+    where matched_complaints
+      and rollover_risk is not null
 )
 select
     body_type,

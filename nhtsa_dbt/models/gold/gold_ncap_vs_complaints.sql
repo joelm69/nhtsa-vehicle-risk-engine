@@ -19,7 +19,8 @@ with ncap as (
         min(rollover_stars)                         as rollover_stars,
         max(rollover_risk)                          as rollover_risk,      -- worst variant
         -- automatic emergency braking standard on every variant that reports it
-        logical_and(auto_emergency_braking = 'Standard') as aeb_standard
+        logical_and(auto_emergency_braking = 'Standard') as aeb_standard,
+        min(body_type)                              as body_type           -- 4 model years have two: first alphabetically
     from {{ ref('stg_ncap') }}
     where overall_stars is not null
       and model_year between {{ var('latest_model_year') }} - {{ var('window_years') }} + 1
@@ -57,6 +58,7 @@ select
     c.crashes,
     c.fires,
     c.complaints_with_injuries,
-    c.complaints_with_deaths
+    c.complaints_with_deaths,
+    n.body_type                                     -- the main confounder for rollover risk and crash share
 from ncap n
 left join complaints c using (make_key, model_key, model_year)

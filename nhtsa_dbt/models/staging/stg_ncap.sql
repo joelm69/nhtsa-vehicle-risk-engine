@@ -30,5 +30,12 @@ select
     nullif(safe_cast(CURB_WEIGHT as int64), 0)                    as curb_weight_lb,
     {{ ncap_feature('CRASH_IMMINENT_BRAKE') }}                    as auto_emergency_braking,
     {{ ncap_feature('LANE_DEPARTURE_WARNING') }}                  as lane_departure_warning,
-    {{ ncap_feature('BLIND_SPOT_DETECTION') }}                    as blind_spot_detection
+    {{ ncap_feature('BLIND_SPOT_DETECTION') }}                    as blind_spot_detection,
+    -- VEHICLE_CLASS is blank on most rows from 2017 on: fall back to the body style (PU/CC = pickup)
+    coalesce(nullif(trim(VEHICLE_CLASS), ''), case
+        when upper(BODY_STYLE) like '%PU/%'                               then 'TRUCK'
+        when upper(BODY_STYLE) like '%SUV%'                               then 'SUV'
+        when regexp_contains(upper(trim(BODY_STYLE)), r'^(VAN|PV|MV|WAGON)') then 'VAN'
+        when nullif(trim(BODY_STYLE), '') is not null                     then 'PASSENGER CAR'
+    end)                                                          as body_type
 from raw

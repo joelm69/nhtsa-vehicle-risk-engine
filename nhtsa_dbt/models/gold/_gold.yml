@@ -96,6 +96,11 @@ models:
         tests: [not_null]
       - name: matched_complaints
         tests: [not_null]
+      - name: body_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['PASSENGER CAR', 'SUV', 'TRUCK', 'VAN']
 
   - name: gold_page_stats
     description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
