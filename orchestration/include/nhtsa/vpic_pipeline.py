@@ -40,11 +40,24 @@ VPIC_BATCH_LIMIT = 50  # vPIC fails above 50 VINs per call (and still returns HT
 
 # NHTSA bulk complaint files, split by date received. 2015+ covers model years 2017-2026.
 COMPLAINT_URL = "https://static.nhtsa.gov/odi/ffdd/cmpl/{name}.zip"
-COMPLAINT_FILES = [
-    "COMPLAINTS_RECEIVED_2015-2019",
-    "COMPLAINTS_RECEIVED_2020-2024",
-    "COMPLAINTS_RECEIVED_2025-2026",
-]
+
+
+def complaint_files(year=None, exists=None):
+    """NHTSA names the files in 5-year blocks from 2015 (2015-2019, 2020-2024) and the newest
+    block by the current year (2025-2026, renamed 2025-2027 once 2027 data arrives).
+    In early January the rename may not have happened yet, so fall back to last year's name;
+    a block that exists under neither name is not published yet and is skipped."""
+    year = year or datetime.datetime.now(datetime.timezone.utc).year
+    exists = exists or (lambda name: requests.head(COMPLAINT_URL.format(name=name), timeout=30).status_code == 200)
+    names = []
+    for start in range(2015, year + 1, 5):
+        end = min(start + 4, year)
+        for candidate in dict.fromkeys([end, end - 1]):  # this year's name, then last year's
+            name = f"COMPLAINTS_RECEIVED_{start}-{candidate}"
+            if candidate >= start and exists(name):
+                names.append(name)
+                break
+    return names
 # The 51 tab-separated fields, in order, from NHTSA's CMPL.txt field guide
 CMPL_FIELDS = [
     "CMPLID", "ODINO", "MFR_NAME", "MAKETXT", "MODELTXT", "YEARTXT", "CRASH", "FAILDATE",
@@ -151,7 +164,7 @@ def _download_zip(url, dest, tries=5):
 
 # ---------------------------------------------------------------- tasks
 def land_complaints(run_prefix):
-    return _land_bulk(COMPLAINT_URL, COMPLAINT_FILES, f"complaints_bulk/{run_prefix}", "complaint")
+    return _land_bulk(COMPLAINT_URL, complaint_files(), f"complaints_bulk/{run_prefix}", "complaint")
 
 
 def land_recalls(run_prefix):
