@@ -98,7 +98,9 @@ models:
           - not_null
       - name: value
         tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn   # a null number keeps the page's last value; it must not stop the Sunday run
 
 # Unit test: feed fake rows into the gold logic and check the output.
 # Proves the powertrain CASE and the make-match filter work, including cases our data may lack.

@@ -1,6 +1,6 @@
 -- One row = one partial VIN (configuration). Cleaned, typed, renamed.
 -- Raw is loaded with every column as STRING (explicit schema), so all typing happens here.
--- Raw now accumulates decodes across runs, so we keep one row per VIN (the latest load).
+-- Raw accumulates decodes across runs, so keep one row per VIN: any copy, since a VIN's decode never changes.
 select
     upper(trim(VIN))                              as vin,
     nullif(Make, '')                              as make,

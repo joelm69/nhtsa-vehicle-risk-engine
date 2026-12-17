@@ -29,7 +29,15 @@ v as (
         (select value from s where stat_key = 'segments')                         as segments,
         (select value from s where stat_key = 'max_r2_pct')                       as max_r2
 )
-select 'Finding 5: "not significantly better" needs p > 0.05' as stale_claim from v where p <= 0.05
+-- A missing or null number makes every comparison below null, so they would all pass unchecked
+select 'A page number is missing or null: the checks below cannot run' as stale_claim from v
+where p is null or spikes_ew is null or ordinary_ew is null
+   or ev_crash is null or hybrid_crash is null or diesel_crash is null or petrol_crash is null
+   or ev_fire is null or hybrid_fire is null or diesel_fire is null or petrol_fire is null
+   or ev_death is null or hybrid_death is null or diesel_death is null or petrol_death is null
+   or years is null or years_crash is null or segments is null or max_r2 is null
+union all
+select 'Finding 5: "not significantly better" needs p > 0.05' from v where p <= 0.05
 union all
 select 'Finding 5: "the same as ordinary months" needs the two shares within 3 points' from v where abs(spikes_ew - ordinary_ew) > 3
 union all

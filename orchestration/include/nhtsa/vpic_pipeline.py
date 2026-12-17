@@ -314,7 +314,10 @@ def export_table_to_sheet(table, sheet_id, tab_name, order_by, budget_mb=SHEET_B
             "Sheet left untouched. Aggregate or split it in dbt before exporting."
         )
 
-    tab = gspread.authorize(robot_credentials([SHEETS])).open_by_key(sheet_id).worksheet(tab_name)
+    # BackOff: retries rate limits (429) and timeouts (408) with growing waits, so one blip
+    # doesn't leave the tab cleared and half written. shortcut: 5xx errors still fail the run.
+    tab = (gspread.authorize(robot_credentials([SHEETS]), http_client=gspread.BackOffHTTPClient)
+           .open_by_key(sheet_id).worksheet(tab_name))
     tab.clear()
     if tab.row_count < len(rows) + 1:
         tab.add_rows(len(rows) + 1 - tab.row_count)
