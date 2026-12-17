@@ -18,7 +18,9 @@ TOPIC = "complaints"
 PARTITIONS = 3
 GROUP = "bigquery-loader"
 BATCH_SIZE = 2000
-IDLE_SECONDS = 30  # the consumer stops after this long with no new message
+POLL_SECONDS = 30
+MAX_WAIT_SECONDS = 600  # no message for this long = the producer died: fail instead of waiting forever
+END_OF_STREAM = "end_of_stream"  # marker the producer sends to every partition when it is done
 RAW_STREAM = f"{p.PROJECT}.nhtsa_raw.raw_complaints_stream"
 
 # Column -> type. The last two say where in Kafka each row came from.
@@ -80,12 +82,21 @@ def produce(start_date, end_date, seconds_per_day):
         sent += n
         print(f"{day}: {n} complaints sent")
         time.sleep(seconds_per_day)
+
+    # One marker per partition: the consumer stops only once it has read past all of them
+    for partition in range(PARTITIONS):
+        producer.produce(TOPIC, partition=partition, value=json.dumps({END_OF_STREAM: True}),
+                         on_delivery=lambda err, msg: failed.append(err) if err else None)
+    if producer.flush(60) or failed:
+        raise RuntimeError(f"end-of-stream markers not delivered {failed[:3]}")
     print("Total sent:", sent)
     return sent
 
 
 def consume():
-    """Load messages into BigQuery in small batches until the topic goes quiet.
+    """Load messages into BigQuery in small batches until the producer's end-of-stream marker
+    has been read on every partition. Stopping on silence alone ended the run before the
+    producer's first message whenever its BigQuery query took longer than the idle timeout.
 
     The offset is committed only AFTER BigQuery has the batch. A crash in between means the batch
     is read again (at-least-once), never lost. stg_complaints_stream removes the duplicates."""
@@ -104,17 +115,30 @@ def consume():
         "enable.auto.commit": False,
     })
     loaded = 0
+    finished = set()  # partitions whose end-of-stream marker has been read
+    last_message = time.monotonic()
     try:
         consumer.subscribe([TOPIC])
-        while messages := consumer.consume(BATCH_SIZE, timeout=IDLE_SECONDS):
+        while len(finished) < PARTITIONS:
+            messages = consumer.consume(BATCH_SIZE, timeout=POLL_SECONDS)
+            if not messages:
+                if time.monotonic() - last_message > MAX_WAIT_SECONDS:
+                    raise RuntimeError(f"no end-of-stream marker after {MAX_WAIT_SECONDS}s "
+                                       f"(partitions finished: {sorted(finished)}): did the producer fail?")
+                continue
+            last_message = time.monotonic()
             rows = []
             for m in messages:
                 if m.error():
                     raise KafkaException(m.error())
-                rows.append(json.loads(m.value()) | {
-                    "kafka_partition": m.partition(), "kafka_offset": m.offset()})
-            client.load_table_from_json(rows, RAW_STREAM, job_config=config).result()
-            consumer.commit(asynchronous=False)
+                value = json.loads(m.value())
+                if value.get(END_OF_STREAM):
+                    finished.add(m.partition())
+                    continue
+                rows.append(value | {"kafka_partition": m.partition(), "kafka_offset": m.offset()})
+            if rows:
+                client.load_table_from_json(rows, RAW_STREAM, job_config=config).result()
+            consumer.commit(asynchronous=False)  # also moves past the markers, so the next run doesn't stop on them
             loaded += len(rows)
             print(f"loaded {len(rows)} (total {loaded})")
 
