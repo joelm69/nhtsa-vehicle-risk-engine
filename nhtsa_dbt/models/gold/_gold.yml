@@ -89,6 +89,14 @@ models:
         tests:
           - not_null
 
+  - name: gold_ncap_vs_complaints
+    description: "One row per NCAP-rated make, model and model year (2017-2026): worst-variant crash-test results plus complaint counts. Complaint columns are null when the name didn't match."
+    columns:
+      - name: overall_stars
+        tests: [not_null]
+      - name: matched_complaints
+        tests: [not_null]
+
   - name: gold_page_stats
     description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
     columns:
