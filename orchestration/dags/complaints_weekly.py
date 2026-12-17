@@ -1,4 +1,4 @@
-"""Complaints DAG: rebuild and test the gold complaints tables from raw_complaints.
+"""Complaints DAG (manual): rebuild and test the gold complaints tables from raw_complaints.
 
 It does not download anything. The Sunday 03:00 Cloud Run job already lands the bulk files, and
 every landing adds another full copy to the bucket (5 GB free tier).
@@ -11,7 +11,7 @@ from airflow.sdk import dag
 
 @dag(
     dag_id="complaints_weekly",
-    schedule="0 6 * * 0",  # Sunday 06:00 Nairobi: after the Cloud Run job has refreshed raw
+    schedule=None,  # manual only: the Cloud Run job already rebuilds everything on Sunday
     start_date=pendulum.datetime(2026, 12, 14, tz="Africa/Nairobi"),
     catchup=False,
     max_active_runs=1,

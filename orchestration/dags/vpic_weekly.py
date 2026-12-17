@@ -1,4 +1,4 @@
-"""Week 1 DAG (ELT), weekly: every make and model, from NHTSA's bulk complaint files.
+"""Pipeline DAG (ELT), manual dev copy of the Cloud Run job: every make and model, from NHTSA's bulk complaint files.
 
 land_complaints -> load_raw_complaints -> dbt_sample -> decode_new_vins -> load_raw_vpic
 -> dbt_build -> export_sheet -> (Tableau Public syncs the Sheet daily)
@@ -26,7 +26,7 @@ DBT = (
 
 @dag(
     dag_id="vpic_weekly",
-    schedule="@weekly",  # specs barely change: weekly matches the data's pace
+    schedule=None,  # manual only: production is the Cloud Run job (Cloud Scheduler, Sun 03:00 Nairobi)
     start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
