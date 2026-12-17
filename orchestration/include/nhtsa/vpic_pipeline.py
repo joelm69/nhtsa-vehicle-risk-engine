@@ -376,13 +376,15 @@ def export_gold_to_sheet():
 
 
 def export_complaints_to_sheet():
-    """Complaints dashboard: the alerts, how they line up with recalls, and severity by powertrain, one tab each."""
+    """Complaints dashboard: the alerts, how they line up with recalls, severity by powertrain and NCAP stars, one tab each."""
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_alerts_tableau", COMPLAINTS_SHEET_ID,
                           "alerts_monthly", "make, model, received_month")
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_alerts_vs_recalls", COMPLAINTS_SHEET_ID,
                           "alerts_vs_recalls", "make, model, received_month")
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_severity_by_powertrain", COMPLAINTS_SHEET_ID,
                           "severity_by_powertrain", "powertrain, model_year, make")
+    export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_ncap_vs_complaints", COMPLAINTS_SHEET_ID,
+                          "ncap_vs_complaints", "make, model, model_year")
     # Every number quoted on the portfolio page; the page reads this tab as a published CSV
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_page_stats", COMPLAINTS_SHEET_ID,
                           "page_stats", "stat_key")
