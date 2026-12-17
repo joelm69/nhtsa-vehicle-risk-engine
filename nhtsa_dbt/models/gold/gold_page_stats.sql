@@ -69,6 +69,27 @@ ev_vs_petrol_by_year as (
     from {{ ref('gold_severity_by_powertrain') }}
     group by model_year
 ),
+ncap as (
+    select * from {{ ref('gold_ncap_vs_complaints') }} where matched_complaints
+),
+ncap_by_stars as (
+    select
+        overall_stars,
+        100 * safe_divide(sum(crashes), sum(complaints))                  as crash_pct,
+        100 * safe_divide(sum(fires), sum(complaints))                    as fire_pct,
+        100 * safe_divide(sum(complaints_with_injuries), sum(complaints)) as injury_pct,
+        100 * safe_divide(sum(complaints_with_deaths), sum(complaints))   as death_pct
+    from ncap
+    group by overall_stars
+),
+ncap_by_body_half as (
+    -- the Tableau chart: each body type split at its own median rollover risk
+    select body_type, rollover_risk <= med as lower_half,
+           100 * safe_divide(sum(crashes), sum(complaints)) as crash_pct
+    from (select *, percentile_cont(rollover_risk, 0.5) over (partition by body_type) as med
+          from ncap where rollover_risk is not null)
+    group by 1, 2
+),
 stats as (
     -- distinct ODI numbers, vehicles only: raw has one row per faulty part, plus tyres and child seats
     select 'complaints_loaded' as stat_key, (select count(distinct odi_number) from {{ ref('stg_complaints') }}) as value
@@ -112,6 +133,26 @@ stats as (
     union all select 'last_model_year',   (select max(model_year) from ev_vs_petrol_by_year)
     union all select 'years_ev_crash_higher', (select countif(ev_crash_higher) from ev_vs_petrol_by_year)
     union all select 'years_ev_fire_lower',   (select countif(ev_fire_lower) from ev_vs_petrol_by_year)
+    union all select 'ncap_complaints',       (select sum(complaints) from ncap)
+    union all select 'pct_rated_4_or_5_stars', (
+        select 100 * safe_divide(countif(overall_stars >= 4), count(*)) from {{ ref('gold_ncap_vs_complaints') }})
+    union all select 'four_star_crash_pct',   (select crash_pct from ncap_by_stars where overall_stars = 4)
+    union all select 'five_star_crash_pct',   (select crash_pct from ncap_by_stars where overall_stars = 5)
+    union all select 'four_star_injury_pct',  (select injury_pct from ncap_by_stars where overall_stars = 4)
+    union all select 'five_star_injury_pct',  (select injury_pct from ncap_by_stars where overall_stars = 5)
+    union all select 'four_star_fire_pct',    (select fire_pct from ncap_by_stars where overall_stars = 4)
+    union all select 'five_star_fire_pct',    (select fire_pct from ncap_by_stars where overall_stars = 5)
+    union all select 'four_star_death_pct',   (select death_pct from ncap_by_stars where overall_stars = 4)
+    union all select 'five_star_death_pct',   (select death_pct from ncap_by_stars where overall_stars = 5)
+    union all select 'ncap_car_crash_pct',    (
+        select 100 * safe_divide(sum(crashes), sum(complaints)) from ncap where body_type = 'PASSENGER CAR')
+    union all select 'ncap_truck_crash_pct',  (
+        select 100 * safe_divide(sum(crashes), sum(complaints)) from ncap where body_type = 'TRUCK')
+    -- biggest crash-share gap between the low and high rollover halves of any one body type
+    union all select 'ncap_max_rollover_gap', (
+        select max(abs(l.crash_pct - h.crash_pct))
+        from ncap_by_body_half l join ncap_by_body_half h using (body_type)
+        where l.lower_half and not h.lower_half)
 )
 select
     stat_key,
@@ -121,9 +162,10 @@ select
         when stat_key in ('ev_weight_gap_min', 'ev_weight_gap_max')
                                                                 then format("%'d", cast(round(value, -2) as int64))
         when stat_key = 'strong_spikes_p_value'                 then format('%.2f', value)
+        when stat_key = 'ncap_max_rollover_gap'                 then format('%.1f', value)
         when stat_key in ('first_model_year', 'last_model_year') then format('%d', cast(value as int64))
         when stat_key like '%death_pct'                         then format('%.2f%%', value)
-        when stat_key like '%crash_pct' or stat_key like '%fire_pct'
+        when stat_key like '%crash_pct' or stat_key like '%fire_pct' or stat_key like '%injury_pct'
                                                                 then format('%.1f%%', value)
         when stat_key like 'pct_%' or stat_key = 'max_r2_pct'   then format('%d%%', cast(round(value) as int64))
         else format("%'d", cast(round(value) as int64))

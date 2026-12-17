@@ -27,7 +27,19 @@ v as (
         (select value from s where stat_key = 'model_years')                      as years,
         (select value from s where stat_key = 'years_ev_crash_higher')            as years_crash,
         (select value from s where stat_key = 'segments')                         as segments,
-        (select value from s where stat_key = 'max_r2_pct')                       as max_r2
+        (select value from s where stat_key = 'max_r2_pct')                       as max_r2,
+        (select value from s where stat_key = 'pct_rated_4_or_5_stars')           as pct_4_5,
+        (select value from s where stat_key = 'four_star_crash_pct')              as crash4,
+        (select value from s where stat_key = 'five_star_crash_pct')              as crash5,
+        (select value from s where stat_key = 'four_star_injury_pct')             as injury4,
+        (select value from s where stat_key = 'five_star_injury_pct')             as injury5,
+        (select value from s where stat_key = 'four_star_fire_pct')               as fire4,
+        (select value from s where stat_key = 'five_star_fire_pct')               as fire5,
+        (select value from s where stat_key = 'four_star_death_pct')              as death4,
+        (select value from s where stat_key = 'five_star_death_pct')              as death5,
+        (select value from s where stat_key = 'ncap_car_crash_pct')               as car_crash,
+        (select value from s where stat_key = 'ncap_truck_crash_pct')             as truck_crash,
+        (select value from s where stat_key = 'ncap_max_rollover_gap')            as rollover_gap
 )
 -- A missing or null number makes every comparison below null, so they would all pass unchecked
 select 'A page number is missing or null: the checks below cannot run' as stale_claim from v
@@ -36,6 +48,9 @@ where p is null or spikes_ew is null or ordinary_ew is null
    or ev_fire is null or hybrid_fire is null or diesel_fire is null or petrol_fire is null
    or ev_death is null or hybrid_death is null or diesel_death is null or petrol_death is null
    or years is null or years_crash is null or segments is null or max_r2 is null
+   or pct_4_5 is null or crash4 is null or crash5 is null or injury4 is null or injury5 is null
+   or fire4 is null or fire5 is null or death4 is null or death5 is null
+   or car_crash is null or truck_crash is null or rollover_gap is null
 union all
 select 'Finding 5: "not significantly better" needs p > 0.05' from v where p <= 0.05
 union all
@@ -60,3 +75,11 @@ union all
 select 'Finding 4 and tiles: the page names four segments' from v where segments != 4
 union all
 select 'Finding 3: "model year explains very little" needs R² under 25%' from v where max_r2 >= 25
+union all
+select 'Finding 8: "almost the same share" needs 4-star and 5-star within 0.5 points on every outcome' from v
+where greatest(abs(crash4 - crash5), abs(injury4 - injury5), abs(fire4 - fire5), abs(death4 - death5)) >= 0.5
+union all
+select 'Finding 8: "stars can barely tell cars apart" needs 90%+ of rated cars at 4 or 5 stars' from v where pct_4_5 < 90
+union all
+select 'Finding 8: "body type matters more" needs the car-truck gap bigger than any rollover gap' from v
+where car_crash - truck_crash <= rollover_gap
