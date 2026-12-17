@@ -31,6 +31,19 @@ models:
     columns:
       - name: complaint_id
         tests: [unique, not_null]
+  - name: stg_ncap
+    description: "One row per NCAP-rated vehicle variant (make, model, year, body, drivetrain). Not-tested blanks and zeros are null; equipment flags cleaned to Standard / Optional / None / Varies."
+    columns:
+      - name: ncap_row_id
+        tests: [unique, not_null]
+      - name: model_year
+        tests: [not_null]
+      - name: overall_stars
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
   - name: stg_complaints_stream
     description: "One row per complaint record that arrived through Kafka, duplicates removed."
     columns:
