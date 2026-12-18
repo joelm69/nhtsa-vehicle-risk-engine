@@ -13,6 +13,9 @@ sources:
         description: "NHTSA recall file for campaigns from 2010 on, all 29 fields, untouched (all STRING). Replaced each run; GCS keeps every week's files."
       - name: raw_ncap
         description: "NHTSA crash-test (NCAP) ratings file Safercar_data.csv, every model year since 1990, all columns STRING. Replaced each run; GCS keeps every week's file."
+      - name: raw_fars_accident
+        identifier: "raw_fars_accident_*"
+        description: "FARS accident.csv, one table per crash year (raw_fars_accident_2019 ...), one row per fatal crash, all STRING. Each year loaded once."
       - name: raw_complaints_stream
         description: "Complaint messages consumed from Kafka. Appended, so replays and retries can leave duplicates."
 
@@ -44,6 +47,15 @@ models:
               arguments:
                 values: [1, 2, 3, 4, 5]
                 quote: false
+  - name: stg_fars_accident
+    description: "One row per fatal crash (FARS), crash years 2019 on. Missing-location codes are null; those crashes still count in state totals."
+    columns:
+      - name: crash_id
+        tests: [unique, not_null]
+      - name: deaths
+        tests: [not_null]
+      - name: state_name
+        tests: [not_null]
   - name: stg_complaints_stream
     description: "One row per complaint record that arrived through Kafka, duplicates removed."
     columns:
