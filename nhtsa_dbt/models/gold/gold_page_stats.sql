@@ -90,6 +90,26 @@ ncap_by_body_half as (
           from ncap where rollover_risk is not null)
     group by 1, 2
 ),
+-- FARS: multi-year rates are sum(deaths) / sum(population), never the average of yearly rates
+fars_states as (
+    select state_name, sum(deaths) / sum(population) * 100000 as rate
+    from {{ ref('gold_fars_state_year') }}
+    group by state_name
+),
+fars_urban as (
+    select
+        100 * countif(pedestrians > 0) / count(*)                 as ped_pct,
+        100 * countif(light_condition like 'Dark%') / count(*)    as dark_pct
+    from {{ ref('stg_fars_accident') }}
+    where rural_urban = 'Urban'
+),
+fars_hot as (
+    select
+        count(*)                                                  as hotspots,
+        sum(pedestrian_crash_pct * crashes) / sum(crashes)        as ped_pct,
+        sum(dark_crash_pct * crashes) / sum(crashes)              as dark_pct
+    from {{ ref('gold_fars_hotspots') }}
+),
 stats as (
     -- distinct ODI numbers, vehicles only: raw has one row per faulty part, plus tyres and child seats
     select 'complaints_loaded' as stat_key, (select count(distinct odi_number) from {{ ref('stg_complaints') }}) as value
@@ -153,6 +173,18 @@ stats as (
         select max(abs(l.crash_pct - h.crash_pct))
         from ncap_by_body_half l join ncap_by_body_half h using (body_type)
         where l.lower_half and not h.lower_half)
+    union all select 'fars_deaths',           (select sum(deaths) from {{ ref('gold_fars_state_year') }})
+    union all select 'fars_first_year',       (select min(crash_year) from {{ ref('gold_fars_state_year') }})
+    union all select 'fars_last_year',        (select max(crash_year) from {{ ref('gold_fars_state_year') }})
+    union all select 'fars_us_rate',          (
+        select sum(deaths) / sum(population) * 100000 from {{ ref('gold_fars_state_year') }})
+    union all select 'fars_top_rate',         (select max(rate) from fars_states)
+    union all select 'fars_low_rate',         (select min(rate) from fars_states)
+    union all select 'fars_hotspots',         (select hotspots from fars_hot)
+    union all select 'pct_hotspot_pedestrian', (select ped_pct from fars_hot)
+    union all select 'pct_urban_pedestrian',  (select ped_pct from fars_urban)
+    union all select 'pct_hotspot_dark',      (select dark_pct from fars_hot)
+    union all select 'pct_urban_dark',        (select dark_pct from fars_urban)
 )
 select
     stat_key,
@@ -163,7 +195,9 @@ select
                                                                 then format("%'d", cast(round(value, -2) as int64))
         when stat_key = 'strong_spikes_p_value'                 then format('%.2f', value)
         when stat_key = 'ncap_max_rollover_gap'                 then format('%.1f', value)
-        when stat_key in ('first_model_year', 'last_model_year') then format('%d', cast(value as int64))
+        when stat_key in ('first_model_year', 'last_model_year', 'fars_first_year', 'fars_last_year')
+                                                                then format('%d', cast(value as int64))
+        when stat_key like 'fars_%rate'                         then format('%.1f', value)
         when stat_key like '%death_pct'                         then format('%.2f%%', value)
         when stat_key like '%crash_pct' or stat_key like '%fire_pct' or stat_key like '%injury_pct'
                                                                 then format('%.1f%%', value)

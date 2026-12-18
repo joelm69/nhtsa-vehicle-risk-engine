@@ -110,6 +110,16 @@ models:
       - name: population
         tests: [not_null]
 
+  - name: gold_fars_hotspots
+    description: "One row per cluster of fatal crashes (DBSCAN, 500 m, 12+ crashes, all FARS years, within each state): counts, deaths, centre point, main county and road type. Counts, not rates."
+    columns:
+      - name: hotspot_id
+        tests: [unique, not_null]
+      - name: crashes
+        tests: [not_null]
+      - name: latitude
+        tests: [not_null]
+
   - name: gold_page_stats
     description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
     columns:

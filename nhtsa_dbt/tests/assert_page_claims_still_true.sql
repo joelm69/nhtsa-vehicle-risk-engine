@@ -39,7 +39,18 @@ v as (
         (select value from s where stat_key = 'five_star_death_pct')              as death5,
         (select value from s where stat_key = 'ncap_car_crash_pct')               as car_crash,
         (select value from s where stat_key = 'ncap_truck_crash_pct')             as truck_crash,
-        (select value from s where stat_key = 'ncap_max_rollover_gap')            as rollover_gap
+        (select value from s where stat_key = 'ncap_max_rollover_gap')            as rollover_gap,
+        (select value from s where stat_key = 'fars_us_rate')                     as fars_us_rate,
+        (select value from s where stat_key = 'fars_top_rate')                    as fars_top_rate,
+        (select value from s where stat_key = 'pct_hotspot_pedestrian')           as hot_ped,
+        (select value from s where stat_key = 'pct_urban_pedestrian')             as urban_ped,
+        (select value from s where stat_key = 'pct_hotspot_dark')                 as hot_dark,
+        (select value from s where stat_key = 'pct_urban_dark')                   as urban_dark,
+        -- the page names states, which gold_page_stats can't hold as numbers
+        (select state_name from {{ ref('gold_fars_state_year') }} group by state_name
+          order by sum(deaths) / sum(population) desc limit 1)                    as fars_top_state,
+        (select state_name from {{ ref('gold_fars_state_year') }} group by state_name
+          order by sum(deaths) desc limit 1)                                      as fars_most_deaths_state
 )
 -- A missing or null number makes every comparison below null, so they would all pass unchecked
 select 'A page number is missing or null: the checks below cannot run' as stale_claim from v
@@ -50,6 +61,8 @@ where p is null or spikes_ew is null or ordinary_ew is null
    or years is null or years_crash is null or segments is null or max_r2 is null
    or pct_4_5 is null or crash4 is null or crash5 is null or injury4 is null or injury5 is null
    or fire4 is null or fire5 is null or death4 is null or death5 is null
+   or fars_us_rate is null or fars_top_rate is null or hot_ped is null or urban_ped is null
+   or hot_dark is null or urban_dark is null
    or car_crash is null or truck_crash is null or rollover_gap is null
 union all
 select 'Finding 5: "not significantly better" needs p > 0.05' from v where p <= 0.05
@@ -83,3 +96,15 @@ select 'Finding 8: "stars can barely tell cars apart" needs 90%+ of rated cars a
 union all
 select 'Finding 8: "body type matters more" needs the car-truck gap bigger than any rollover gap' from v
 where car_crash - truck_crash <= rollover_gap
+union all
+select 'Finding 9: the page names Mississippi as the highest rate per 100k people' from v
+where fars_top_state != 'Mississippi'
+union all
+select 'Finding 9: the page names California as the state with the most deaths' from v
+where fars_most_deaths_state != 'California'
+union all
+select 'Finding 9: "about twice the US rate" needs the top state at 1.8x to 2.2x the US rate' from v
+where fars_top_rate / fars_us_rate not between 1.8 and 2.2
+union all
+select 'Finding 9: hotspots must stay more pedestrian and more after-dark than urban crashes overall' from v
+where hot_ped <= urban_ped or hot_dark <= urban_dark
