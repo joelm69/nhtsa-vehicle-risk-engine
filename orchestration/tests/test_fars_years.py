@@ -2,11 +2,11 @@
 
 from include.nhtsa.vpic_pipeline import fars_years_to_load
 
-PUBLISHED = {2019, 2020, 2021, 2022, 2023, 2024}
+PUBLISHED = {2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024}
 
 
 def test_first_run_loads_every_published_year():
-    assert fars_years_to_load(2026, set(), PUBLISHED.__contains__) == [2019, 2020, 2021, 2022, 2023, 2024]
+    assert fars_years_to_load(2026, set(), PUBLISHED.__contains__) == [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
 
 
 def test_loaded_years_are_skipped():

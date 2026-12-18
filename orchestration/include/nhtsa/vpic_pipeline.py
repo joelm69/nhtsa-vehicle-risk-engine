@@ -89,7 +89,7 @@ NCAP_URL = "https://static.nhtsa.gov/nhtsa/downloads/Safercar/Safercar_data.csv"
 # FARS: every fatal crash on US public roads, from police reports. One national zip per crash year,
 # published about a year after the year ends.
 FARS_URL = "https://static.nhtsa.gov/nhtsa/downloads/FARS/{year}/National/FARS{year}NationalCSV.zip"
-FARS_FIRST_YEAR = 2019
+FARS_FIRST_YEAR = 2017  # same start as the complaints window (model years 2017+)
 
 CLOUD = "https://www.googleapis.com/auth/cloud-platform"
 SHEETS = "https://www.googleapis.com/auth/spreadsheets"

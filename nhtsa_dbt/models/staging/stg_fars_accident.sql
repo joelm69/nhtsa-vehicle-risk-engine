@@ -1,4 +1,4 @@
--- One row = one fatal crash on a US public road (FARS, police-reported), crash years 2019 on.
+-- One row = one fatal crash on a US public road (FARS, police-reported), crash years 2017 on (same start as the complaints window).
 -- Raw has one table per year because columns move between years: the wildcard below matches
 -- columns by name and takes the year from the table name. Only columns in the newest year are visible.
 -- 77.7777 / 88.8888 / 99.9999 (and 777.7777 / 888.8888 / 999.9999) are codes for a missing location,

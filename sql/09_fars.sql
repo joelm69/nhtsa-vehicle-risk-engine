@@ -1,5 +1,5 @@
 -- FARS fatal crashes by state: counts vs rates, and a reconcile against raw and NHTSA's own tables.
--- One row in gold_fars_state_year = one state in one crash year (2019-2024).
+-- One row in gold_fars_state_year = one state in one crash year (2017-2024).
 
 -- Query 1: New York vs Wyoming. Deaths alone, then deaths per 100k people
 -- Multi-year rate = sum(deaths) / sum(population), not the average of the yearly rates
