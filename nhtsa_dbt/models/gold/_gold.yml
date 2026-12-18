@@ -102,6 +102,14 @@ models:
           - accepted_values:
               values: ['PASSENGER CAR', 'SUV', 'TRUCK', 'VAN']
 
+  - name: gold_fars_state_year
+    description: "One row per state (50 + DC) per FARS crash year: fatal crashes, deaths, Census population and deaths per 100k people. Multi-year rates: sum deaths / sum population."
+    columns:
+      - name: deaths_per_100k
+        tests: [not_null]
+      - name: population
+        tests: [not_null]
+
   - name: gold_page_stats
     description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
     columns:
