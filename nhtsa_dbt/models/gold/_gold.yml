@@ -130,6 +130,22 @@ models:
       - name: other_deaths
         tests: [not_null]
 
+  - name: gold_severity_features
+    description: "Training table for the crash-severity rating. One row per driver of a car, SUV, pickup or van in a fatal two-vehicle crash; driver_died is the target. Says who dies given a fatal crash, never how likely a crash is."
+    columns:
+      - name: vehicle_id
+        tests: [unique, not_null]
+      - name: driver_died
+        tests: [not_null]
+      - name: other_vehicle_type
+        tests: [not_null]
+
+  - name: gold_vehicle_risk_rating
+    description: "One row per NCAP-rated make, model and model year with three 0-100 ratings (100 = riskiest): crash severity, defects and recalls, crash tests. A null rating is unknown, not safe. Safety signals only: not a premium, not the chance of a crash."
+    columns:
+      - name: make
+        tests: [not_null]
+
   - name: gold_page_stats
     description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
     columns:

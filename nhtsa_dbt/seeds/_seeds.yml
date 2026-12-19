@@ -14,3 +14,14 @@ seeds:
         tests: [not_null]
       - name: population
         tests: [not_null]
+  - name: severity_model_coefficients
+    description: >
+      Formula of the crash-severity model (logistic regression), written by ml/train_severity.py: log-odds = intercept
+      + number x coefficient + one coefficient per category. Don't edit by hand: rerun the script when a new FARS year loads.
+    config:
+      column_types: {term: string, category: string, coefficient: float64}
+    columns:
+      - name: term
+        tests: [not_null]
+      - name: coefficient
+        tests: [not_null]

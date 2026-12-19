@@ -1,0 +1,32 @@
+term,category,coefficient
+intercept,,0.3097639747
+curb_weight_lb,,-0.0006950508862
+vehicle_age,,0.04596360334
+driver_age,,0.01603119512
+driver_age_squared,,0.0001076782152
+speed_limit_mph,,0.0121215004
+vehicle_type,Car,0.00270592346
+vehicle_type,Pickup,-0.06282651355
+vehicle_type,SUV,-0.2193620877
+vehicle_type,Van,-0.1642746274
+other_vehicle_type,Bus,2.057592582
+other_vehicle_type,Car,-0.3040626667
+other_vehicle_type,Large truck,2.134890214
+other_vehicle_type,Motorcycle,-4.563290384
+other_vehicle_type,Other,-0.5840551273
+other_vehicle_type,Pickup,0.7942622973
+other_vehicle_type,SUV,0.3922752065
+other_vehicle_type,Unknown,-0.6588466986
+other_vehicle_type,Van,0.2874772712
+driver_sex,Female,0.2976935332
+driver_sex,Male,0.4324318665
+driver_sex,Unknown,-1.173882705
+is_rural,False,-0.3346018902
+is_rural,True,-0.109155415
+is_dark,False,-0.3197286677
+is_dark,True,-0.1240286375
+impact_side,Front,-0.1146817297
+impact_side,Left (driver side),0.8827232606
+impact_side,Other or unknown,-0.6269015413
+impact_side,Rear,-0.5429148213
+impact_side,Right,-0.04198247347

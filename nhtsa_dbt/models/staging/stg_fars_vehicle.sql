@@ -1,5 +1,6 @@
 -- One row = one moving motor vehicle in a fatal crash (FARS vehicle.csv). Parked vehicles are not in this file.
--- Only columns present in every year are used: the wildcard reads the schema of the newest table.
+-- Only columns present in every year are used (the wildcard reads the schema of the newest table), except the
+-- VIN-decoded make and model, which NHTSA added in 2020: null before that.
 -- VIN, driver licence, ZIP, height and weight stay in raw.
 
 with raw as (
@@ -26,13 +27,15 @@ typed as (
         IMPACT1NAME                                     as first_impact_point,
         M_HARMNAME                                      as most_harmful_event,
         case HIT_RUN when '0' then false when '1' then true end   as is_hit_and_run,
-        DR_DRINK = '1'                                  as is_driver_drinking
+        DR_DRINK = '1'                                  as is_driver_drinking,
+        nullif(regexp_replace(upper(VPICMAKENAME), r'[^A-Z0-9]', ''), '')  as make_key,   -- same keys as stg_ncap
+        nullif(regexp_replace(upper(VPICMODELNAME), r'[^A-Z0-9]', ''), '') as model_key
     from raw
 )
 
 select
     crash_id * 1000 + vehicle_no as vehicle_id,
-    *,
+    * except (make_key, model_key),
     -- NHTSA's own groups, except codes whose name says the type is unknown (49, 79, 98, 99)
     case
         when body_type_code between 1 and 13 or body_type_code = 17 then 'Car'
@@ -44,5 +47,7 @@ select
         when body_type_code between 80 and 89                       then 'Motorcycle'  -- mopeds and scooters included
         when body_type_code in (49, 79, 98, 99) or body_type_code is null then 'Unknown'
         else 'Other'  -- motorhomes, ATVs, farm and construction equipment, golf carts
-    end as vehicle_type
+    end as vehicle_type,
+    make_key,
+    model_key
 from typed
