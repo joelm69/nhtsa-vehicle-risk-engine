@@ -120,6 +120,16 @@ models:
       - name: latitude
         tests: [not_null]
 
+  - name: gold_fars_collision_matrix
+    description: "Who dies when two vehicles collide: occupant and driver deaths on each side, by vehicle type pair and crash year. Fatal two-vehicle crashes only. Each crash is seen from both sides. Shows who died, not who was at fault."
+    columns:
+      - name: vehicle_type
+        tests: [not_null]
+      - name: other_vehicle_type
+        tests: [not_null]
+      - name: other_deaths
+        tests: [not_null]
+
   - name: gold_page_stats
     description: "Every number quoted on the portfolio page (one row each, with the text to show), exported to the page_stats Sheet tab. tests/assert_page_claims_still_true.sql warns when a sentence around them stops being true."
     columns:

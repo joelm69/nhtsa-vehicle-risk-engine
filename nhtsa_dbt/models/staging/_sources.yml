@@ -16,6 +16,12 @@ sources:
       - name: raw_fars_accident
         identifier: "raw_fars_accident_*"
         description: "FARS accident.csv, one table per crash year (raw_fars_accident_2017 ...), one row per fatal crash, all STRING. Each year loaded once."
+      - name: raw_fars_vehicle
+        identifier: "raw_fars_vehicle_*"
+        description: "FARS vehicle.csv, one table per crash year, one row per moving vehicle in a fatal crash, all STRING. Each year loaded once."
+      - name: raw_fars_person
+        identifier: "raw_fars_person_*"
+        description: "FARS person.csv, one table per crash year, one row per person involved in a fatal crash, all STRING. Each year loaded once."
       - name: raw_complaints_stream
         description: "Complaint messages consumed from Kafka. Appended, so replays and retries can leave duplicates."
 
@@ -55,6 +61,27 @@ models:
       - name: deaths
         tests: [not_null]
       - name: state_name
+        tests: [not_null]
+  - name: stg_fars_vehicle
+    description: "One row per moving vehicle in a fatal crash (FARS), grouped into vehicle types. Unknown codes are null. No VIN or driver details."
+    columns:
+      - name: vehicle_id
+        tests: [unique, not_null]
+      - name: crash_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_fars_accident')
+                field: crash_id
+      - name: occupant_deaths
+        tests: [not_null]
+  - name: stg_fars_person
+    description: "One row per person involved in a fatal crash (FARS), killed or not. vehicle_id is null for people outside vehicles."
+    columns:
+      - name: person_id
+        tests: [unique, not_null]
+      - name: is_killed
         tests: [not_null]
   - name: stg_complaints_stream
     description: "One row per complaint record that arrived through Kafka, duplicates removed."
