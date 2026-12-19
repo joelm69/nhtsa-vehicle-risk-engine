@@ -40,8 +40,8 @@ def main():
     p.load_raw_complaints(landed)
     p.load_raw_recalls(p.land_recalls(prefix))
     p.load_raw_ncap(p.land_ncap(prefix))
-    for year in p.fars_years_to_load():
-        p.load_raw_fars(p.land_fars(prefix, year))
+    for year, file in p.fars_to_load():
+        p.load_raw_fars(p.land_fars(prefix, year, file))
     # cautious: only run tests whose parents are ALL selected. Without it, gold's "every gold VIN
     # is in the sample" test runs here against last week's gold, before gold is rebuilt.
     dbt("build", "--select", "stg_complaints", "stg_vin_sample", "stg_vins_to_decode",

@@ -30,7 +30,7 @@ RAW_VPIC = f"{PROJECT}.nhtsa_raw.raw_vpic_decoded"
 RAW_COMPLAINTS = f"{PROJECT}.nhtsa_raw.raw_complaints"
 RAW_RECALLS = f"{PROJECT}.nhtsa_raw.raw_recalls"
 RAW_NCAP = f"{PROJECT}.nhtsa_raw.raw_ncap"
-RAW_FARS = f"{PROJECT}.nhtsa_raw.raw_fars_accident_{{year}}"  # one table per crash year: columns change between years
+RAW_FARS = f"{PROJECT}.nhtsa_raw.raw_fars_{{file}}_{{year}}"  # one table per crash year: columns change between years
 VINS_TO_DECODE = f"{PROJECT}.nhtsa_staging.stg_vins_to_decode"
 GOLD_TABLE = f"{PROJECT}.nhtsa_gold.gold_vehicles_tableau"  # specs + BigQuery ML segment
 SHEET_ID = "1Mw_dGuHqZNFEBbauBVPnybDsWBvGBp18llUKrmrktyI"
@@ -89,6 +89,7 @@ NCAP_URL = "https://static.nhtsa.gov/nhtsa/downloads/Safercar/Safercar_data.csv"
 # FARS: every fatal crash on US public roads, from police reports. One national zip per crash year,
 # published about a year after the year ends.
 FARS_URL = "https://static.nhtsa.gov/nhtsa/downloads/FARS/{year}/National/FARS{year}NationalCSV.zip"
+FARS_FILES = ("accident", "vehicle", "person")  # one row per crash / vehicle / person involved
 FARS_FIRST_YEAR = 2017  # same start as the complaints window (model years 2017+)
 
 CLOUD = "https://www.googleapis.com/auth/cloud-platform"
@@ -239,18 +240,19 @@ def load_raw_ncap(landed):
                      skip_leading_rows=1, allow_quoted_newlines=True)
 
 
-def fars_years_to_load(year=None, loaded=None, exists=None):
-    """Crash years NHTSA has published that have no raw table yet. Most weeks: one HEAD request, nothing to do.
-    shortcut: a year is loaded once, so NHTSA's later revision of that year is not picked up; drop its raw table to reload."""
+def fars_to_load(year=None, loaded=None, exists=None):
+    """(crash year, file) pairs NHTSA has published that have no raw table yet. Most weeks: one HEAD request, nothing to do.
+    shortcut: a year is loaded once, so NHTSA's later revision of that year is not picked up; drop its raw tables to reload."""
     year = year or datetime.datetime.now(datetime.timezone.utc).year
     if loaded is None:
         loaded = {t.table_id for t in _bq().list_tables(f"{PROJECT}.nhtsa_raw")}
     exists = exists or (lambda y: requests.head(FARS_URL.format(year=y), timeout=30).status_code == 200)
-    return [y for y in range(FARS_FIRST_YEAR, year) if f"raw_fars_accident_{y}" not in loaded and exists(y)]
+    missing = {y: [f for f in FARS_FILES if f"raw_fars_{f}_{y}" not in loaded] for y in range(FARS_FIRST_YEAR, year)}
+    return [(y, f) for y, files in missing.items() if files and exists(y) for f in files]
 
 
-def land_fars(run_prefix, year):
-    """Extract + Load step 1 for fatal crashes: land the year's accident.csv (one row per crash) in GCS as .csv.gz.
+def land_fars(run_prefix, year, file):
+    """Extract + Load step 1 for fatal crashes: land one of the year's FARS_FILES in GCS as .csv.gz.
     The file sits at the zip root in older years and in a folder later, and its case changes: match the name only."""
     import csv
 
@@ -258,31 +260,31 @@ def land_fars(run_prefix, year):
         zip_path = os.path.join(tmp, "fars.zip")
         _download_zip(FARS_URL.format(year=year), zip_path)
         with zipfile.ZipFile(zip_path) as z:
-            (name,) = [n for n in z.namelist() if n.rsplit("/", 1)[-1].lower() == "accident.csv"]
+            (name,) = [n for n in z.namelist() if n.rsplit("/", 1)[-1].lower() == f"{file}.csv"]
             data = z.read(name)
         try:
             text = data.decode("utf-8-sig")  # some years start with a byte-order mark: keep it out of the first column name
-        except UnicodeDecodeError:  # 2019-2020 are Windows-1252 (city names like LA CAÑADA): same text, re-encoded as UTF-8 for BigQuery
+        except UnicodeDecodeError:  # some files are Windows-1252 (city names like LA CAÑADA): same text, re-encoded as UTF-8 for BigQuery
             text = data.decode("cp1252")
             data = text.encode("utf-8")
-        records = list(csv.reader(io.StringIO(text, newline="")))
-        header, rows = records[0], records[1:]
-        bad = [i for i, row in enumerate(rows, start=2) if len(row) != len(header)]
-        if bad:  # a cut-off record or a format change: stop before anything lands
-            raise ValueError(f"FARS {year} rows with the wrong number of fields (first at line {bad[0]})")
+        records = csv.reader(io.StringIO(text, newline=""))
+        header, rows = next(records), 0
+        for rows, row in enumerate(records, start=1):  # one row at a time: vehicle and person are 100 MB+ with 100-200 columns
+            if len(row) != len(header):  # a cut-off record or a format change: stop before anything lands
+                raise ValueError(f"FARS {year} {file}: wrong number of fields in data row {rows}")
 
-        path = f"fars_bulk/{run_prefix}/FARS{year}_accident.csv.gz"
-        gz_path = os.path.join(tmp, "accident.csv.gz")
+        path = f"fars_bulk/{run_prefix}/FARS{year}_{file}.csv.gz"
+        gz_path = os.path.join(tmp, "fars.csv.gz")
         with gzip.open(gz_path, "wb") as f:
             f.write(data)  # identical bytes inside the gzip
         _write_file_once(path, gz_path, "application/gzip")
-    print(f"FARS {year}: {len(rows)} crashes, {len(header)} columns landed")
-    return {"uris": [f"gs://{BUCKET}/{path}"], "rows": len(rows), "fields": header, "year": year}
+    print(f"FARS {year} {file}: {rows} rows, {len(header)} columns landed")
+    return {"uris": [f"gs://{BUCKET}/{path}"], "rows": rows, "fields": header, "year": year, "file": file}
 
 
 def load_raw_fars(landed):
-    """Each year gets its own header as its schema; staging reads raw_fars_accident_* (matched by column name)."""
-    return _load_raw(landed, RAW_FARS.format(year=landed["year"]), landed["fields"], field_delimiter=",",
+    """Each year gets its own header as its schema; staging reads raw_fars_<file>_* (matched by column name)."""
+    return _load_raw(landed, RAW_FARS.format(file=landed["file"], year=landed["year"]), landed["fields"], field_delimiter=",",
                      quote_character='"', skip_leading_rows=1, allow_quoted_newlines=True)
 
 
