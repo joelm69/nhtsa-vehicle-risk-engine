@@ -110,6 +110,16 @@ fars_hot as (
         sum(dark_crash_pct * crashes) / sum(crashes)              as dark_pct
     from {{ ref('gold_fars_hotspots') }}
 ),
+collisions as (
+    -- share of the dead who were in the car when each type hit a car (fatal two-vehicle crashes)
+    select
+        vehicle_type,
+        100 * sum(other_deaths) / sum(deaths + other_deaths)                      as car_pct,
+        100 * sum(other_driver_deaths) / sum(driver_deaths + other_driver_deaths) as car_driver_pct
+    from {{ ref('gold_fars_collision_matrix') }}
+    where other_vehicle_type = 'Car'
+    group by vehicle_type
+),
 stats as (
     -- distinct ODI numbers, vehicles only: raw has one row per faulty part, plus tyres and child seats
     select 'complaints_loaded' as stat_key, (select count(distinct odi_number) from {{ ref('stg_complaints') }}) as value
@@ -185,6 +195,13 @@ stats as (
     union all select 'pct_urban_pedestrian',  (select ped_pct from fars_urban)
     union all select 'pct_hotspot_dark',      (select dark_pct from fars_hot)
     union all select 'pct_urban_dark',        (select dark_pct from fars_urban)
+    union all select 'collision_crashes',     (select sum(vehicles) / 2 from {{ ref('gold_fars_collision_matrix') }})
+    union all select 'collision_deaths',      (select sum(deaths) from {{ ref('gold_fars_collision_matrix') }})
+    union all select 'pct_truck_car',         (select car_pct from collisions where vehicle_type = 'Large truck')
+    union all select 'pct_pickup_car',        (select car_pct from collisions where vehicle_type = 'Pickup')
+    union all select 'pct_suv_car',           (select car_pct from collisions where vehicle_type = 'SUV')
+    union all select 'pct_pickup_car_drivers', (select car_driver_pct from collisions where vehicle_type = 'Pickup')
+    union all select 'pct_motorcycle_side',   (select 100 - car_pct from collisions where vehicle_type = 'Motorcycle')
 )
 select
     stat_key,

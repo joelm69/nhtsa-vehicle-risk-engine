@@ -46,6 +46,11 @@ v as (
         (select value from s where stat_key = 'pct_urban_pedestrian')             as urban_ped,
         (select value from s where stat_key = 'pct_hotspot_dark')                 as hot_dark,
         (select value from s where stat_key = 'pct_urban_dark')                   as urban_dark,
+        (select value from s where stat_key = 'pct_truck_car')                    as truck_car,
+        (select value from s where stat_key = 'pct_pickup_car')                   as pickup_car,
+        (select value from s where stat_key = 'pct_suv_car')                      as suv_car,
+        (select value from s where stat_key = 'pct_pickup_car_drivers')           as pickup_car_drivers,
+        (select value from s where stat_key = 'pct_motorcycle_side')              as motorcycle_side,
         -- the page names states, which gold_page_stats can't hold as numbers
         (select state_name from {{ ref('gold_fars_state_year') }} group by state_name
           order by sum(deaths) / sum(population) desc limit 1)                    as fars_top_state,
@@ -63,6 +68,7 @@ where p is null or spikes_ew is null or ordinary_ew is null
    or fire4 is null or fire5 is null or death4 is null or death5 is null
    or fars_us_rate is null or fars_top_rate is null or hot_ped is null or urban_ped is null
    or hot_dark is null or urban_dark is null
+   or truck_car is null or pickup_car is null or suv_car is null or pickup_car_drivers is null or motorcycle_side is null
    or car_crash is null or truck_crash is null or rollover_gap is null
 union all
 select 'Finding 5: "not significantly better" needs p > 0.05' from v where p <= 0.05
@@ -108,3 +114,12 @@ where fars_top_rate / fars_us_rate not between 1.8 and 2.2
 union all
 select 'Finding 9: hotspots must stay more pedestrian and more after-dark than urban crashes overall' from v
 where hot_ped <= urban_ped or hot_dark <= urban_dark
+union all
+select 'Finding 10: "about 8 in 10 of the dead were in the car" needs the pickup-car share at 75% to 85%' from v
+where pickup_car not between 75 and 85
+union all
+select 'Finding 10: most of the dead are in the car for trucks, pickups and SUVs, in that order; nearly all on the motorcycle' from v
+where not (truck_car > pickup_car and pickup_car > suv_car and suv_car > 50 and motorcycle_side > 95)
+union all
+select 'Finding 10: "passengers don\'t explain it" needs the drivers-only share within 3 points' from v
+where abs(pickup_car - pickup_car_drivers) > 3
