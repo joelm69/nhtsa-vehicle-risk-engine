@@ -64,7 +64,7 @@ The data passes through three layers: **raw** (as received), **staging** (cleane
 | **Machine learning** | [`train_severity.py`](ml/train_severity.py): logistic regression compared with XGBoost. [`02_bigquery_ml_kmeans.sql`](sql/02_bigquery_ml_kmeans.sql): groups vehicles by their specs |
 | **Cloud automation** | [`cloudrun`](cloudrun): the weekly job on Google Cloud, in Docker |
 | **Data quality** | [`nhtsa_dbt/tests`](nhtsa_dbt/tests): a failed test stops the run before bad data reaches a dashboard |
-| **Statistics** | [My seven rules against bias](learning-log.md#bias-rules-whole-project), and the [tests of whether complaints predict recalls](nhtsa_dbt/models/gold/gold_page_stats.sql) |
+| **Statistics** | [`gold_page_stats.sql`](nhtsa_dbt/models/gold/gold_page_stats.sql): tests whether jumps in complaints really predict recalls |
 | **Streaming** | [`complaints_stream.py`](orchestration/include/nhtsa/complaints_stream.py): replays complaints through Kafka, as practice |
 
 ## Three decisions I'm happy to explain
