@@ -29,13 +29,15 @@ typed as (
         case HIT_RUN when '0' then false when '1' then true end   as is_hit_and_run,
         DR_DRINK = '1'                                  as is_driver_drinking,
         nullif(regexp_replace(upper(VPICMAKENAME), r'[^A-Z0-9]', ''), '')  as make_key,   -- same keys as stg_ncap
-        nullif(regexp_replace(upper(VPICMODELNAME), r'[^A-Z0-9]', ''), '') as model_key
+        nullif(regexp_replace(upper(VPICMODELNAME), r'[^A-Z0-9]', ''), '') as model_key,
+        -- critical event 50-78 = another vehicle in, or coming into, this vehicle's lane: the other driver started it
+        safe_cast(P_CRASH2 as int64) between 50 and 78  as other_driver_started
     from raw
 )
 
 select
     crash_id * 1000 + vehicle_no as vehicle_id,
-    * except (make_key, model_key),
+    * except (make_key, model_key, other_driver_started),
     -- NHTSA's own groups, except codes whose name says the type is unknown (49, 79, 98, 99)
     case
         when body_type_code between 1 and 13 or body_type_code = 17 then 'Car'
@@ -49,5 +51,6 @@ select
         else 'Other'  -- motorhomes, ATVs, farm and construction equipment, golf carts
     end as vehicle_type,
     make_key,
-    model_key
+    model_key,
+    other_driver_started
 from typed

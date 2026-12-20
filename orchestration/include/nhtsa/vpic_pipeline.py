@@ -444,7 +444,7 @@ def export_gold_to_sheet():
 
 
 def export_complaints_to_sheet():
-    """Complaints dashboard: the alerts, how they line up with recalls, severity by powertrain, NCAP stars, FARS deaths by state, FARS hotspots, the FARS collision matrix and the vehicle risk rating, one tab each."""
+    """Complaints dashboard: the alerts, how they line up with recalls, severity by powertrain, NCAP stars, FARS deaths by state, FARS hotspots, the FARS collision matrix, the vehicle risk rating and the vehicle problem score and parts, one tab each."""
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_alerts_tableau", COMPLAINTS_SHEET_ID,
                           "alerts_monthly", "make, model, received_month")
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_alerts_vs_recalls", COMPLAINTS_SHEET_ID,
@@ -461,6 +461,10 @@ def export_complaints_to_sheet():
                           "fars_collision_matrix", "vehicle_type, other_vehicle_type, crash_year")
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_vehicle_risk_rating", COMPLAINTS_SHEET_ID,
                           "vehicle_risk_rating", "make, model, model_year")
+    export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_vehicle_problem_score", COMPLAINTS_SHEET_ID,
+                          "vehicle_problem_score", "vehicle_type, fewest_place")
+    export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_vehicle_problem_parts", COMPLAINTS_SHEET_ID,
+                          "vehicle_problem_parts", "make, model, part_group")
     # Every number quoted on the portfolio page; the page reads this tab as a published CSV
     export_table_to_sheet(f"{PROJECT}.nhtsa_gold.gold_page_stats", COMPLAINTS_SHEET_ID,
                           "page_stats", "stat_key")

@@ -140,6 +140,22 @@ models:
       - name: other_vehicle_type
         tests: [not_null]
 
+  - name: gold_vehicle_problem_score
+    description: "One row per model family and model_years (all years together, or one year; the last year is two before the newest FARS year). Problem score 0-10 (10 = most reported problems) from complaint rate, recalls, harm without a crash and urgent recalls; places are within a vehicle type. Compares models; not a measure of reliability or the chance of a fault."
+    columns:
+      - name: make
+        tests: [not_null]
+      - name: vehicle_type
+        tests: [not_null]
+      - name: problem_score
+        tests: [not_null]
+  - name: gold_vehicle_problem_parts
+    description: "One row per scored model, model_years and part group: share of its complaints (no crash) that name the part. Shares can add to more than 100% because a complaint can name several parts."
+    columns:
+      - name: part_group
+        tests: [not_null]
+      - name: complaint_pct
+        tests: [not_null]
   - name: gold_vehicle_risk_rating
     description: "One row per NCAP-rated make, model and model year with three 0-100 ratings (100 = riskiest): crash severity, defects and recalls, crash tests. A null rating is unknown, not safe. Safety signals only: not a premium, not the chance of a crash."
     columns:
