@@ -43,7 +43,7 @@ Popular cars get more complaints simply because there are more of them. The data
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[NHTSA public data] --> B[Python<br/>collects the files]
     B --> C[Cloud Storage<br/>keeps the originals]
     C --> D[BigQuery + dbt<br/>cleans, tests, scores]
